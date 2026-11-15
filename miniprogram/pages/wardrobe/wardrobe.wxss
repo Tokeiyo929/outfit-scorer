@@ -153,6 +153,43 @@
   margin-top: 16rpx;
 }
 
+/* ---------- 点照取色预览 ---------- */
+.pick-box {
+  position: relative;
+  width: 100%;
+  height: 420rpx;
+  border-radius: 16rpx;
+  background: #f0efeb;
+  overflow: hidden;
+  margin-top: 16rpx;
+}
+.pick-box.edit {
+  height: 360rpx;
+}
+.pick-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pick-dot {
+  position: absolute;
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  border: 4rpx solid #fff;
+  box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
+}
+.pick-hint {
+  display: block;
+  font-size: 22rpx;
+  color: #b3afa7;
+  margin-top: 12rpx;
+}
+.pick-hint.flex {
+  margin-top: 0;
+}
+
 .color-row {
   display: flex;
   align-items: center;
@@ -223,12 +260,6 @@
   min-height: 72rpx;
   padding: 0 28rpx;
   width: auto;
-}
-.photo-preview {
-  width: 96rpx;
-  height: 96rpx;
-  border-radius: 10rpx;
-  background: #f0efeb;
 }
 
 .delete-link {

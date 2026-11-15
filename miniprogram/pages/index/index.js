@@ -8,6 +8,14 @@ const weather = require("../../utils/weather");
 const MAX_CROP_EDGE = 1600;   // 裁剪输出最长边
 const SAMPLE_EDGE = 260;      // 识别采样最长边
 
+// 搭配分析三档配色
+const HARMONY_COLORS = { "同色系": "#3a9e5f", "协调": "#4a90d9", "反差": "#e8613c" };
+
+function harmonyOf(top, bottom) {
+  const res = cm.pairHarmony(top && top.hsl, bottom && bottom.hsl);
+  return res ? { ...res, color: HARMONY_COLORS[res.type] || "#8a867e" } : null;
+}
+
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
 Page({
@@ -29,6 +37,7 @@ Page({
     pickMode: "top",
     topInfo: null,    // {hsl:{h,s,l}, hex, name, pos:{x,y}|null}
     bottomInfo: null,
+    harmony: null,    // {type, desc, color} 上/下装配色分析
     topBad: false,
     bottomBad: false,
     topLike: false,
@@ -239,6 +248,7 @@ Page({
       topInfo: null, bottomInfo: null,
       topBad: false, bottomBad: false,
       topLike: false, bottomLike: false,
+      harmony: null,
       pickMode: "top", score: 70, comment: "",
       saveState: "", boundary: 0.52,
     });
@@ -278,7 +288,7 @@ Page({
         topInfo: null, bottomInfo: null,
         pickMode: "top", score: 70, comment: "",
         saveState: "", topBad: false, bottomBad: false,
-        topLike: false, bottomLike: false,
+        topLike: false, bottomLike: false, harmony: null,
       });
     } catch (e) {
       wx.hideLoading();
@@ -334,11 +344,14 @@ Page({
       wx.hideLoading();
       const result = analyzer.analyzeImage(pd, this.data.boundary);
       this.samplePd = pd;
+      const topInfo = this.infoOf(result.top);
+      const bottomInfo = result.bottom.coverage > 0 ? this.infoOf(result.bottom) : null;
       this.setData({
         stage: "result",
         pickMode: "top",
-        topInfo: this.infoOf(result.top),
-        bottomInfo: result.bottom.coverage > 0 ? this.infoOf(result.bottom) : null,
+        topInfo,
+        bottomInfo,
+        harmony: harmonyOf(topInfo, bottomInfo),
       });
     } catch (e) {
       wx.hideLoading();
@@ -380,9 +393,11 @@ Page({
       pos: hit.pos,
     };
     if (this.data.pickMode === "top") {
-      this.setData({ topInfo: info, pickMode: "bottom" });
+      const topInfo = info, bottomInfo = this.data.bottomInfo;
+      this.setData({ topInfo, pickMode: "bottom", harmony: harmonyOf(topInfo, bottomInfo) });
     } else {
-      this.setData({ bottomInfo: info, pickMode: "top" });
+      const topInfo = this.data.topInfo, bottomInfo = info;
+      this.setData({ bottomInfo, pickMode: "top", harmony: harmonyOf(topInfo, bottomInfo) });
     }
   },
 
@@ -427,6 +442,8 @@ Page({
         bottomBad: this.data.bottomBad,
         topLike: this.data.topLike,
         bottomLike: this.data.bottomLike,
+        grade: this.data.harmony ? this.data.harmony.type : "",
+        sub: this.data.harmony ? this.data.harmony.desc : "",
       };
       await api.saveRecord(photo, record);
       this.setData({ saveBusy: false, saveState: "已保存" });

@@ -23,6 +23,7 @@ Page({
     addOpen: false,
     pendingPath: "",
     pendingColor: null, // { name, hex, hsl }
+    pickPos: null,      // 手动取色标记点（px，相对预览框）
     likeLevel: 0,
     location: "",
     note: "",
@@ -32,11 +33,16 @@ Page({
     editOpen: false,
     edit: null, // { id, photoUrl, color, likeLevel, location, note }
     newPhotoPath: "",
+    editPickPos: null,
     editBusy: false,
     editError: "",
   },
 
   work: null,
+
+  // 取色采样缓存（240px 像素 + 原图尺寸，点照取色用）
+  pendingPd: null, pendingNatural: null,   // 添加浮层
+  editPd: null, editNatural: null,         // 编辑浮层
 
   noop() { /* 阻止浮层点击冒泡到遮罩 */ },
 
@@ -76,17 +82,46 @@ Page({
     }
   },
 
+  // ---------------- 识色帮手 ----------------
+  colorOfHsl(hsl) {
+    return { name: cm.colorName(hsl.h, hsl.s, hsl.l), hex: cm.hexStr(hsl), hsl: cm.hslStr(hsl) };
+  },
+
+  colorOfRegion(region) {
+    const hsl = cm.rgb2hsl(region.rgb[0], region.rgb[1], region.rgb[2]);
+    return this.colorOfHsl(hsl);
+  },
+
+  imageSize(src) {
+    return new Promise((resolve, reject) =>
+      wx.getImageInfo({ src, success: (r) => resolve({ width: r.width, height: r.height }), fail: reject }));
+  },
+
+  queryRect(id) {
+    return new Promise((resolve) =>
+      wx.createSelectorQuery().select(id).boundingClientRect((rect) => resolve(rect || null)).exec());
+  },
+
   // 识别单件衣服主色：小图分簇取主色 → 中文色名
   async recognizeColor(path) {
     try {
       if (!this.work) this.work = await img.bindPage("#workCanvas");
       const pd = await this.work.pixels(path, 240);
-      const res = az.itemColor(pd);
-      const hsl = cm.rgb2hsl(res.rgb[0], res.rgb[1], res.rgb[2]);
-      return { name: cm.colorName(hsl.h, hsl.s, hsl.l), hex: cm.hexStr(hsl), hsl: cm.hslStr(hsl) };
+      return this.colorOfRegion(az.itemColor(pd));
     } catch (e) {
       return { name: "未知", hex: "#808080", hsl: "" };
     }
+  },
+
+  // aspectFit 预览框内点击 → 图片比例坐标 + 标记点像素坐标
+  hitOf(touch, rect, natural) {
+    const scale = Math.min(rect.width / natural.width, rect.height / natural.height);
+    const dispW = natural.width * scale, dispH = natural.height * scale;
+    const ox = (rect.width - dispW) / 2, oy = (rect.height - dispH) / 2;
+    const fx = (touch.clientX - rect.left - ox) / dispW;
+    const fy = (touch.clientY - rect.top - oy) / dispH;
+    if (!(fx >= 0 && fx <= 1 && fy >= 0 && fy <= 1)) return null;
+    return { fx, fy, px: ox + fx * dispW, py: oy + fy * dispH };
   },
 
   // ---------------- 添加 ----------------
@@ -99,15 +134,49 @@ Page({
       success: async (res) => {
         const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
         if (!path) return;
-        const color = await this.recognizeColor(path);
+        let color = { name: "未知", hex: "#808080", hsl: "" };
+        this.pendingPd = null;
+        this.pendingNatural = null;
+        try {
+          if (!this.work) this.work = await img.bindPage("#workCanvas");
+          this.pendingPd = await this.work.pixels(path, 240);
+          color = this.colorOfRegion(az.itemColor(this.pendingPd));
+          this.pendingNatural = await this.imageSize(path);
+        } catch (e) { /* 识色失败用兜底灰 */ }
         this.setData({
           addOpen: true,
           pendingPath: path,
           pendingColor: color,
+          pickPos: null,
           likeLevel: 0, location: "", note: "", error: "",
         });
       },
     });
+  },
+
+  // 点照取色（添加浮层）：自动识别不准时手动点
+  async pickTouchStart(e) {
+    this.pickRect = await this.queryRect("#pickPreview");
+    const t = e.touches[0];
+    this.pickTouch = { x: t.clientX, y: t.clientY, time: Date.now() };
+  },
+
+  pickTouchEnd(e) {
+    if (!this.pickTouch || !this.pickRect) return;
+    const t = e.changedTouches[0];
+    const moved = Math.abs(t.clientX - this.pickTouch.x) + Math.abs(t.clientY - this.pickTouch.y);
+    const quick = Date.now() - this.pickTouch.time < 600;
+    this.pickTouch = null;
+    if (moved > 12 || !quick) return; // 滚动浮层不算取色
+    if (!this.pendingPd || !this.pendingNatural) {
+      wx.showToast({ title: "这张图暂不能取色", icon: "none" });
+      return;
+    }
+    const pos = this.hitOf(t, this.pickRect, this.pendingNatural);
+    if (!pos) return;
+    const hit = az.pickColor(this.pendingPd, pos.fx, pos.fy);
+    if (!hit) return;
+    this.setData({ pendingColor: this.colorOfHsl(hit.hsl), pickPos: { x: pos.px, y: pos.py } });
   },
 
   pickLike(e) {
@@ -123,7 +192,7 @@ Page({
   },
 
   cancelAdd() {
-    this.setData({ addOpen: false, pendingPath: "", pendingColor: null, likeLevel: 0, location: "", note: "" });
+    this.setData({ addOpen: false, pendingPath: "", pendingColor: null, pickPos: null, likeLevel: 0, location: "", note: "" });
   },
 
   async saveAdd() {
@@ -147,7 +216,7 @@ Page({
   },
 
   // ---------------- 编辑 ----------------
-  openEdit(e) {
+  async openEdit(e) {
     const id = e.currentTarget.dataset.id;
     const rec = this.data.list.find((r) => String(r.id) === String(id));
     if (!rec) return;
@@ -155,6 +224,7 @@ Page({
       editOpen: true,
       editError: "",
       newPhotoPath: "",
+      editPickPos: null,
       edit: {
         id: rec.id,
         photoUrl: rec.photo_url || "",
@@ -164,10 +234,47 @@ Page({
         note: rec.note || "",
       },
     });
+    // 预备当前照片的取色采样（网络图失败则点照取色不可用）
+    this.editPd = null;
+    this.editNatural = null;
+    if (rec.photo_url) {
+      try {
+        if (!this.work) this.work = await img.bindPage("#workCanvas");
+        this.editPd = await this.work.pixels(rec.photo_url, 240);
+        this.editNatural = await this.imageSize(rec.photo_url);
+      } catch (err) { /* 取色不可用，仅提示 */ }
+    }
   },
 
   closeEdit() {
-    this.setData({ editOpen: false, edit: null, newPhotoPath: "", editError: "" });
+    this.setData({ editOpen: false, edit: null, newPhotoPath: "", editPickPos: null, editError: "" });
+    this.editPd = null;
+    this.editNatural = null;
+  },
+
+  // 点照取色（编辑浮层）
+  async editPickTouchStart(e) {
+    this.editRect = await this.queryRect("#editPickBox");
+    const t = e.touches[0];
+    this.editTouch = { x: t.clientX, y: t.clientY, time: Date.now() };
+  },
+
+  editPickTouchEnd(e) {
+    if (!this.editTouch || !this.editRect) return;
+    const t = e.changedTouches[0];
+    const moved = Math.abs(t.clientX - this.editTouch.x) + Math.abs(t.clientY - this.editTouch.y);
+    const quick = Date.now() - this.editTouch.time < 600;
+    this.editTouch = null;
+    if (moved > 12 || !quick) return;
+    if (!this.editPd || !this.editNatural) {
+      wx.showToast({ title: "这张图暂不能取色", icon: "none" });
+      return;
+    }
+    const pos = this.hitOf(t, this.editRect, this.editNatural);
+    if (!pos) return;
+    const hit = az.pickColor(this.editPd, pos.fx, pos.fy);
+    if (!hit) return;
+    this.setData({ "edit.color": this.colorOfHsl(hit.hsl), editPickPos: { x: pos.px, y: pos.py } });
   },
 
   pickEditLike(e) {
@@ -182,7 +289,7 @@ Page({
     this.setData({ "edit.note": e.detail.value });
   },
 
-  // 换照片后重新识色
+  // 换照片后重新识色，并刷新取色采样
   chooseEditPhoto() {
     wx.chooseMedia({
       count: 1,
@@ -193,7 +300,14 @@ Page({
         const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
         if (!path) return;
         const color = await this.recognizeColor(path);
-        this.setData({ newPhotoPath: path, "edit.color": color });
+        this.editPd = null;
+        this.editNatural = null;
+        try {
+          if (!this.work) this.work = await img.bindPage("#workCanvas");
+          this.editPd = await this.work.pixels(path, 240);
+          this.editNatural = await this.imageSize(path);
+        } catch (e) { /* 点照取色不可用 */ }
+        this.setData({ newPhotoPath: path, "edit.color": color, editPickPos: null });
       },
     });
   },

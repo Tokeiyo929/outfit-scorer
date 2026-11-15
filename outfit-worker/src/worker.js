@@ -150,6 +150,8 @@ async function signRecords(env, rows) {
       bottom: { name: r.bottom_name, hex: r.bottom_hex, hsl: r.bottom_hsl },
       boundary: r.boundary,
       score: r.score,
+      grade: r.grade || "",
+      sub: r.sub || "",
       comment: r.comment || "",
       top_bad: !!r.top_bad,
       bottom_bad: !!r.bottom_bad,
@@ -201,7 +203,7 @@ async function saveRecord(env, body) {
   const rows = await sql`
     INSERT INTO outfit_records
       (photo_key, top_name, top_hex, top_hsl, bottom_name, bottom_hex, bottom_hsl,
-       boundary, score, comment, top_bad, bottom_bad, top_like, bottom_like)
+       boundary, score, comment, top_bad, bottom_bad, top_like, bottom_like, grade, sub)
     VALUES
       (${key}, ${String(t.name || "")}, ${String(t.hex || "")}, ${String(t.hsl || "")},
        ${String(b.name || "")}, ${String(b.hex || "")}, ${String(b.hsl || "")},
@@ -209,7 +211,8 @@ async function saveRecord(env, body) {
        ${Math.max(0, Math.min(100, Math.round(Number(rec && rec.score) || 0)))},
        ${String((rec && rec.comment) || "")},
        ${!!(rec && rec.top_bad)}, ${!!(rec && rec.bottom_bad)},
-       ${!!(rec && rec.top_like)}, ${!!(rec && rec.bottom_like)})
+       ${!!(rec && rec.top_like)}, ${!!(rec && rec.bottom_like)},
+       ${String((rec && rec.grade) || "").slice(0, 16)}, ${String((rec && rec.sub) || "").slice(0, 200)})
     RETURNING id, created_at`;
   const photoUrl = await cosSignedUrl(env, key);
   return json({ ok: true, id: rows[0].id, created_at: rows[0].created_at, photo_key: key, photo_url: photoUrl });

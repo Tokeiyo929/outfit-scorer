@@ -113,6 +113,11 @@
         </view>
       </view>
 
+      <view class="harmony-row" wx:if="{{harmony}}">
+        <view class="harmony-tag" style="background: {{harmony.color}};">{{harmony.type}}</view>
+        <text class="harmony-desc">{{harmony.desc}}</text>
+      </view>
+
       <view class="chip-row">
         <text class="chip-title">取色</text>
         <text class="chip {{pickMode === 'top' ? 'on' : ''}}" bindtap="setPickMode" data-mode="top">上衣</text>

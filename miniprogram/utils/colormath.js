@@ -126,4 +126,47 @@ function colorDist(a, b) {
   return Math.sqrt(dr * dr + dg * dg + db * db);
 }
 
-module.exports = { rgb2hsl, rgb2hsv, hsl2rgb, hslStr, hexStr, isLight, colorName, isSkin, colorDist };
+// 上/下装配色协调判定：同色系 / 协调 / 反差
+// 依据色轮配色理论（Itten 色彩轮）：同色系（单色深浅搭）最稳、邻近色（hue 差 ~30-60°）协调、
+// 三分色（120°）均衡、分裂互补（~150°）与互补（~180°）强对比；无彩色（黑白灰）为百搭中性色
+function hueDist(h1, h2) {
+  const d = Math.abs(h1 - h2) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+function isNeutral(hsl) {
+  return hsl.s < 0.12;
+}
+
+function pairHarmony(a, b) {
+  if (!a || !b) return null;
+  const na = isNeutral(a), nb = isNeutral(b);
+  if (na && nb) {
+    // 黑白灰互搭：看明度差——黑配黑稳、黑配白反差
+    const dl = Math.abs(a.l - b.l);
+    if (dl < 0.15) return { type: "同色系", desc: "同色同调，稳" };
+    if (dl <= 0.5) return { type: "协调", desc: "深浅无彩色，过渡自然" };
+    return { type: "反差", desc: "黑白对撞，反差明显——撞得好就是看点" };
+  }
+  if (na || nb) {
+    // 无彩色百搭：只有艳色（荧光感）才算撞
+    const c = na ? b : a;
+    if (c.s > 0.65 && c.l > 0.55) return { type: "反差", desc: "艳色撞无彩色，抢眼" };
+    return { type: "协调", desc: "无彩色百搭，衬得住" };
+  }
+  const dh = hueDist(a.h, b.h);
+  if (dh <= 30) {
+    const dl = Math.abs(a.l - b.l);
+    return dl > 0.25
+      ? { type: "同色系", desc: "同色系深浅搭，有层次" }
+      : { type: "同色系", desc: "同色同调，很稳" };
+  }
+  if (dh <= 120) {
+    return dh <= 60
+      ? { type: "协调", desc: "邻近色系，协调耐看" }
+      : { type: "协调", desc: "中差配色，有点跳但能撑住" };
+  }
+  return { type: "反差", desc: "对比色，反差大——撞得好就是亮点" };
+}
+
+module.exports = { rgb2hsl, rgb2hsv, hsl2rgb, hslStr, hexStr, isLight, colorName, isSkin, colorDist, pairHarmony };

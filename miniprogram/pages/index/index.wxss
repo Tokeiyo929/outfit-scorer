@@ -251,6 +251,26 @@
   gap: 12rpx;
   margin-top: 18rpx;
 }
+
+/* ---------- 搭配分析 ---------- */
+.harmony-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 18rpx;
+}
+.harmony-tag {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  color: #fff;
+  font-size: 22rpx;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.harmony-desc {
+  font-size: 24rpx;
+  color: #6f6b62;
+}
 .chip-title {
   font-size: 22rpx;
   color: #8a867e;

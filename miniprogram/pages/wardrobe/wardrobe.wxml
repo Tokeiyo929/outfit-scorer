@@ -35,7 +35,13 @@
 <view wx:if="{{addOpen}}" class="mask" bindtap="cancelAdd">
   <view class="sheet card" catchtap="noop">
     <view class="sheet-title">收进仓库</view>
-    <image class="preview" src="{{pendingPath}}" mode="aspectFit" />
+    <view class="pick-box" id="pickPreview"
+          bindtouchstart="pickTouchStart" bindtouchend="pickTouchEnd">
+      <image class="pick-img" src="{{pendingPath}}" mode="aspectFit" />
+      <view wx:if="{{pickPos}}" class="pick-dot"
+            style="left: {{pickPos.x}}px; top: {{pickPos.y}}px; background: {{pendingColor.hex}};"></view>
+    </view>
+    <text class="pick-hint">已自动识别主色，不准的话点照片手动取色</text>
 
     <view class="color-row">
       <text class="field-label">颜色</text>
@@ -74,10 +80,15 @@
   <view class="sheet card" catchtap="noop">
     <view class="sheet-title">编辑衣服</view>
 
+    <view class="pick-box edit" id="editPickBox"
+          bindtouchstart="editPickTouchStart" bindtouchend="editPickTouchEnd">
+      <image class="pick-img" src="{{newPhotoPath || edit.photoUrl}}" mode="aspectFit" />
+      <view wx:if="{{editPickPos}}" class="pick-dot"
+            style="left: {{editPickPos.x}}px; top: {{editPickPos.y}}px; background: {{edit.color.hex}};"></view>
+    </view>
     <view class="photo-row">
       <button class="btn-ghost photo-btn" bindtap="chooseEditPhoto">选新照片</button>
-      <image wx:if="{{newPhotoPath}}" class="photo-preview" src="{{newPhotoPath}}" mode="aspectFill" />
-      <image wx:elif="{{edit.photoUrl}}" class="photo-preview" src="{{edit.photoUrl}}" mode="aspectFill" />
+      <text class="pick-hint flex">点照片可手动取色</text>
     </view>
 
     <view class="color-row">
