@@ -52,6 +52,18 @@ function ensureSchema(sql) {
         note TEXT NOT NULL DEFAULT ''
       )`;
       await sql`CREATE INDEX IF NOT EXISTS outfit_inspirations_created_idx ON outfit_inspirations (created_at DESC)`;
+      await sql`CREATE TABLE IF NOT EXISTS outfit_items (
+        id BIGSERIAL PRIMARY KEY,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        photo_key VARCHAR(300) NOT NULL DEFAULT '',
+        color_name VARCHAR(64) NOT NULL DEFAULT '',
+        color_hex VARCHAR(8) NOT NULL DEFAULT '',
+        color_hsl VARCHAR(64) NOT NULL DEFAULT '',
+        like_level SMALLINT NOT NULL DEFAULT 0,
+        location VARCHAR(64) NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT ''
+      )`;
+      await sql`CREATE INDEX IF NOT EXISTS outfit_items_created_idx ON outfit_items (created_at DESC)`;
     })().catch(error => { schemaPromise = null; throw error; });
   }
   return schemaPromise;
@@ -300,6 +312,105 @@ async function deleteInspiration(env, id) {
   return json({ ok: true, photo_deleted });
 }
 
+/* ---------------- 衣服仓库（自己衣服的照片：识色/喜欢档/位置/评价） ---------------- */
+const clampLike = (v) => Math.max(0, Math.min(2, Math.round(Number(v) || 0)));
+
+function itemFields(it) {
+  const c = (it && it.color) || {};
+  return {
+    color_name: String(c.name || ""),
+    color_hex: String(c.hex || ""),
+    color_hsl: String(c.hsl || ""),
+    like_level: clampLike(it && it.likeLevel),
+    location: String((it && it.location) || "").slice(0, 64),
+    note: String((it && it.note) || "").slice(0, 200),
+  };
+}
+
+async function signItems(env, rows) {
+  return Promise.all(rows.map(async r => {
+    const out = {
+      id: r.id,
+      created_at: r.created_at,
+      color: { name: r.color_name, hex: r.color_hex, hsl: r.color_hsl },
+      like_level: r.like_level,
+      location: r.location || "",
+      note: r.note || "",
+    };
+    if (r.photo_key) out.photo_url = await cosSignedUrl(env, r.photo_key);
+    return out;
+  }));
+}
+
+async function listItems(env, url) {
+  const limit = Math.min(Number(url.searchParams.get("limit")) || CONFIG.records.default_page_size, CONFIG.records.max_page_size);
+  const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const rows = await sql`SELECT * FROM outfit_items ORDER BY like_level DESC, created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`;
+  const items = await signItems(env, rows);
+  return json({ items, has_more: rows.length === limit });
+}
+
+async function saveItem(env, body) {
+  const parsed = parsePhoto(body && body.photo);
+  if (!parsed) return json({ error: "photo 数据URL缺失或格式不对" }, 400);
+  if (parsed.error) return json({ error: parsed.error }, 413);
+  const key = await storePhoto(env, parsed);
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const f = itemFields(body && body.item);
+  const rows = await sql`
+    INSERT INTO outfit_items (photo_key, color_name, color_hex, color_hsl, like_level, location, note)
+    VALUES (${key}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl}, ${f.like_level}, ${f.location}, ${f.note})
+    RETURNING id, created_at`;
+  const photoUrl = await cosSignedUrl(env, key);
+  return json({ ok: true, id: rows[0].id, created_at: rows[0].created_at, photo_key: key, photo_url: photoUrl });
+}
+
+/* 编辑仓库衣服：喜欢档/位置/评价/颜色，可选换照片（传了就传 COS 新key、删旧图） */
+async function updateItem(env, id, body) {
+  const it = body || {};
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const rows = await sql`SELECT id, photo_key FROM outfit_items WHERE id = ${id}`;
+  if (!rows.length) return json({ error: "衣服不存在" }, 404);
+
+  const parsed = parsePhoto(it.photo);
+  if (parsed && parsed.error) return json({ error: parsed.error }, 413);
+  let photoKey = rows[0].photo_key;
+  if (parsed) {
+    const newKey = await storePhoto(env, parsed);
+    await cosDeleteObject(env, photoKey); // 删旧照片，失败不阻塞编辑
+    photoKey = newKey;
+  }
+
+  const f = itemFields(it);
+  await sql`
+    UPDATE outfit_items SET
+      color_name = ${f.color_name},
+      color_hex = ${f.color_hex},
+      color_hsl = ${f.color_hsl},
+      like_level = ${f.like_level},
+      location = ${f.location},
+      note = ${f.note},
+      photo_key = ${photoKey}
+    WHERE id = ${id}`;
+  const photoUrl = photoKey ? await cosSignedUrl(env, photoKey) : "";
+  return json({ ok: true, id, photo_url: photoUrl });
+}
+
+async function deleteItem(env, id) {
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const rows = await sql`SELECT photo_key FROM outfit_items WHERE id = ${id}`;
+  if (!rows.length) return json({ error: "衣服不存在" }, 404);
+  let photo_deleted = false;
+  if (rows[0].photo_key) photo_deleted = await cosDeleteObject(env, rows[0].photo_key);
+  await sql`DELETE FROM outfit_items WHERE id = ${id}`;
+  return json({ ok: true, photo_deleted });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -325,6 +436,18 @@ export default {
         const id = Number(path.slice("/api/inspirations/".length));
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await deleteInspiration(env, id);
+      }
+      if (path === "/api/items" && request.method === "GET") return await listItems(env, url);
+      if (path === "/api/items" && request.method === "POST") return await saveItem(env, await request.json());
+      if (path.startsWith("/api/items/") && request.method === "PUT") {
+        const id = Number(path.slice("/api/items/".length));
+        if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
+        return await updateItem(env, id, await request.json());
+      }
+      if (path.startsWith("/api/items/") && request.method === "DELETE") {
+        const id = Number(path.slice("/api/items/".length));
+        if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
+        return await deleteItem(env, id);
       }
       return json({ error: "not found" }, 404);
     } catch (error) {

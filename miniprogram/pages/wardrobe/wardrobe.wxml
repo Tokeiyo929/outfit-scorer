@@ -1,0 +1,118 @@
+<view class="wrap">
+
+  <view wx:if="{{busy && !list.length}}" class="state">
+    <text class="state-text">加载中…</text>
+  </view>
+
+  <view wx:elif="{{!list.length}}" class="state">
+    <text class="state-text">仓库还是空的</text>
+    <text class="state-hint">把不常穿、怕忘掉的衣服拍进来：自动识别颜色，标好喜欢档和放在哪儿</text>
+    <text wx:if="{{error}}" class="state-err">{{error}}</text>
+  </view>
+
+  <view wx:else class="grid">
+    <view class="cell card" wx:for="{{list}}" wx:key="id" bindtap="openEdit" data-id="{{item.id}}">
+      <image class="pic" src="{{item.photo_url}}" mode="aspectFill" lazy-load />
+      <view class="like-badge" style="background: {{item.like.color}};">{{item.like.label}}</view>
+      <view class="info">
+        <view class="color-line">
+          <view class="dot" style="background: {{item.color.hex}};" />
+          <text class="color-name">{{item.color.name}}</text>
+        </view>
+        <text wx:if="{{item.location}}" class="loc">📍 {{item.location}}</text>
+        <text wx:if="{{item.note}}" class="note">💬 {{item.note}}</text>
+      </view>
+    </view>
+  </view>
+
+  <text wx:if="{{error && list.length}}" class="state-err inline-err">{{error}}</text>
+</view>
+
+<!-- 悬浮添加按钮 -->
+<view class="fab" bindtap="addItem">＋</view>
+
+<!-- 添加浮层 -->
+<view wx:if="{{addOpen}}" class="mask" bindtap="cancelAdd">
+  <view class="sheet card" catchtap="noop">
+    <view class="sheet-title">收进仓库</view>
+    <image class="preview" src="{{pendingPath}}" mode="aspectFit" />
+
+    <view class="color-row">
+      <text class="field-label">颜色</text>
+      <view class="dot big" style="background: {{pendingColor.hex}};" />
+      <text class="color-name">{{pendingColor.name}}</text>
+      <text class="color-hex">{{pendingColor.hex}}</text>
+    </view>
+
+    <view class="chip-row">
+      <text class="chip-title">喜欢</text>
+      <block wx:for="{{likeLabels}}" wx:key="*this">
+        <text class="chip {{likeLevel === index ? 'on' : ''}}"
+              style="{{likeLevel === index ? 'background:' + likeColors[index] + ';color:#fff;' : ''}}"
+              bindtap="pickLike" data-level="{{index}}">{{item}}</text>
+      </block>
+    </view>
+
+    <input class="loc-input" placeholder="放在哪？比如：衣柜第二层"
+           maxlength="30" value="{{location}}" bindinput="onLocationInput" />
+
+    <textarea class="note-input" placeholder="补充一句评价（可选）" maxlength="200"
+              value="{{note}}" bindinput="onNoteInput" auto-height />
+
+    <text wx:if="{{error}}" class="state-err">{{error}}</text>
+
+    <view class="btn-row">
+      <button class="btn-ghost half-btn" bindtap="cancelAdd">取消</button>
+      <button class="btn-main half-btn" disabled="{{saveBusy}}"
+              bindtap="saveAdd">{{saveBusy ? '保存中…' : '收进仓库'}}</button>
+    </view>
+  </view>
+</view>
+
+<!-- 编辑浮层 -->
+<view wx:if="{{editOpen}}" class="mask" bindtap="closeEdit">
+  <view class="sheet card" catchtap="noop">
+    <view class="sheet-title">编辑衣服</view>
+
+    <view class="photo-row">
+      <button class="btn-ghost photo-btn" bindtap="chooseEditPhoto">选新照片</button>
+      <image wx:if="{{newPhotoPath}}" class="photo-preview" src="{{newPhotoPath}}" mode="aspectFill" />
+      <image wx:elif="{{edit.photoUrl}}" class="photo-preview" src="{{edit.photoUrl}}" mode="aspectFill" />
+    </view>
+
+    <view class="color-row">
+      <text class="field-label">颜色</text>
+      <view class="dot big" style="background: {{edit.color.hex}};" />
+      <text class="color-name">{{edit.color.name}}</text>
+      <text class="color-hex">{{edit.color.hex}}</text>
+    </view>
+
+    <view class="chip-row">
+      <text class="chip-title">喜欢</text>
+      <block wx:for="{{likeLabels}}" wx:key="*this">
+        <text class="chip {{edit.likeLevel === index ? 'on' : ''}}"
+              style="{{edit.likeLevel === index ? 'background:' + likeColors[index] + ';color:#fff;' : ''}}"
+              bindtap="pickEditLike" data-level="{{index}}">{{item}}</text>
+      </block>
+    </view>
+
+    <input class="loc-input" placeholder="放在哪？比如：衣柜第二层"
+           maxlength="30" value="{{edit.location}}" bindinput="onEditLocationInput" />
+
+    <textarea class="note-input" placeholder="补充一句评价（可选）" maxlength="200"
+              value="{{edit.note}}" bindinput="onEditNoteInput" auto-height />
+
+    <text class="delete-link" bindtap="deleteFromEdit">删除这件衣服和照片</text>
+
+    <text wx:if="{{editError}}" class="state-err">{{editError}}</text>
+
+    <view class="btn-row">
+      <button class="btn-ghost half-btn" bindtap="closeEdit">取消</button>
+      <button class="btn-main half-btn" disabled="{{editBusy}}"
+              bindtap="saveEdit">{{editBusy ? '保存中…' : '保存'}}</button>
+    </view>
+  </view>
+</view>
+
+<!-- 隐藏工作画布（识色/压缩共用） -->
+<canvas type="2d" id="workCanvas" class="work-canvas"></canvas>

@@ -1,0 +1,261 @@
+.wrap {
+  padding: 24rpx;
+  padding-bottom: 160rpx;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+.state {
+  padding: 120rpx 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12rpx;
+}
+.state-text {
+  color: #8a867e;
+  font-size: 26rpx;
+}
+.state-hint {
+  color: #b3afa7;
+  font-size: 24rpx;
+  text-align: center;
+  padding: 0 60rpx;
+}
+.state-err {
+  color: #d5442e;
+  font-size: 22rpx;
+}
+.inline-err {
+  display: block;
+  text-align: center;
+  margin-top: 16rpx;
+}
+
+/* ---------- 三列方形小卡（比历史/灵感的小一档） ---------- */
+.grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.cell {
+  width: 224rpx;
+  margin-bottom: 16rpx;
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+}
+.pic {
+  width: 224rpx;
+  height: 224rpx;
+  display: block;
+  background: #f0efeb;
+}
+.like-badge {
+  position: absolute;
+  left: 10rpx;
+  top: 10rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  color: #fff;
+  font-size: 18rpx;
+  font-weight: 600;
+}
+.info {
+  padding: 8rpx 12rpx 12rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+}
+.color-line {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+.dot {
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 6rpx;
+  background: #d8d5cd;
+  flex-shrink: 0;
+}
+.dot.big {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 10rpx;
+}
+.color-name {
+  font-size: 22rpx;
+  font-weight: 500;
+}
+.loc {
+  font-size: 20rpx;
+  color: #6f6b62;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note {
+  font-size: 20rpx;
+  color: #2b2a28;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- 悬浮添加按钮 ---------- */
+.fab {
+  position: fixed;
+  right: 40rpx;
+  bottom: calc(140rpx + env(safe-area-inset-bottom));
+  width: 108rpx;
+  height: 108rpx;
+  border-radius: 50%;
+  background: #e8613c;
+  color: #fff;
+  font-size: 60rpx;
+  line-height: 104rpx;
+  text-align: center;
+  box-shadow: 0 8rpx 24rpx rgba(232, 97, 60, 0.4);
+  z-index: 10;
+}
+
+/* ---------- 浮层 ---------- */
+.mask {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.45);
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+}
+.sheet {
+  width: 100%;
+  border-radius: 28rpx 28rpx 0 0;
+  box-sizing: border-box;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.sheet-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  text-align: center;
+  padding-bottom: 8rpx;
+}
+.preview {
+  width: 100%;
+  height: 420rpx;
+  border-radius: 16rpx;
+  background: #f0efeb;
+  margin-top: 16rpx;
+}
+
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 22rpx;
+}
+.field-label {
+  font-size: 24rpx;
+  color: #8a867e;
+  width: 64rpx;
+}
+.color-hex {
+  font-size: 22rpx;
+  color: #8a867e;
+}
+
+.chip-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 22rpx;
+}
+.chip-title {
+  font-size: 22rpx;
+  color: #8a867e;
+  width: 64rpx;
+}
+.chip {
+  font-size: 24rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: #f0efeb;
+  color: #2b2a28;
+}
+.chip.on {
+  color: #fff;
+}
+
+.loc-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #f6f5f1;
+  border-radius: 12rpx;
+  padding: 18rpx 22rpx;
+  font-size: 26rpx;
+  margin-top: 22rpx;
+}
+.note-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: #f6f5f1;
+  border-radius: 12rpx;
+  padding: 16rpx 22rpx;
+  font-size: 26rpx;
+  margin-top: 20rpx;
+  min-height: 60rpx;
+}
+
+.photo-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 22rpx;
+}
+.photo-btn {
+  font-size: 26rpx;
+  line-height: 72rpx;
+  min-height: 72rpx;
+  padding: 0 28rpx;
+  width: auto;
+}
+.photo-preview {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 10rpx;
+  background: #f0efeb;
+}
+
+.delete-link {
+  display: block;
+  color: #d5442e;
+  font-size: 26rpx;
+  margin-top: 28rpx;
+}
+
+.btn-row {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 26rpx;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.half-btn {
+  flex: 1;
+  font-size: 28rpx;
+  line-height: 84rpx;
+  min-height: 84rpx;
+  padding: 0;
+}
+
+.work-canvas {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 300px;
+  height: 300px;
+}

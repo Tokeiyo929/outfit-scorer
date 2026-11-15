@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/wardrobe/wardrobe",
     "pages/inspire/inspire",
     "pages/history/history"
   ],
@@ -22,6 +23,12 @@
         "text": "打分",
         "iconPath": "assets/tab/camera.png",
         "selectedIconPath": "assets/tab/camera-active.png"
+      },
+      {
+        "pagePath": "pages/wardrobe/wardrobe",
+        "text": "仓库",
+        "iconPath": "assets/tab/box.png",
+        "selectedIconPath": "assets/tab/box-active.png"
       },
       {
         "pagePath": "pages/inspire/inspire",

@@ -98,4 +98,51 @@ function pickColor(pd, fx, fy) {
   return { hsl, pos: { x: fx, y: fy } };
 }
 
-module.exports = { analyzeImage, pickColor };
+// 单件衣服主色（仓库页）：边缘框背景 + 全图分簇取主色，避开肤色
+function itemColor(pd) {
+  const w = pd.width, h = pd.height;
+
+  const ys = [0, 1, 2, 3, h - 4, h - 3, h - 2, h - 1].filter((v) => v >= 0 && v < h);
+  const xs = [0, 1, 2, 3, w - 4, w - 3, w - 2, w - 1].filter((v) => v >= 0 && v < w);
+  const bgBins = new Map();
+  for (let x = 0; x < w; x++) for (const y of ys) addBin(bgBins, px(pd, x, y));
+  for (let y = 0; y < h; y++) for (const x of xs) addBin(bgBins, px(pd, x, y));
+  let bgKey = "", bgBest = -1;
+  for (const [k, list] of bgBins) {
+    if (list.length > bgBest) { bgBest = list.length; bgKey = k; }
+  }
+  const bgAvg = avgOf(bgBins.get(bgKey) || []);
+
+  function dominant(bgThresh) {
+    const bins = new Map();
+    let total = 0;
+    const yStart = Math.trunc(h * 0.06), yEnd = Math.trunc(h * 0.94);
+    const xStart = Math.trunc(w * 0.12), xEnd = Math.trunc(w * 0.88);
+    for (let y = yStart; y < yEnd; y++) {
+      for (let x = xStart; x < xEnd; x++) {
+        const p = px(pd, x, y);
+        const hsv = cm.rgb2hsv(p[0], p[1], p[2]);
+        total++;
+        if (cm.colorDist(p, bgAvg) < bgThresh) continue;
+        if (cm.isSkin(hsv.h, hsv.s, hsv.v)) continue;
+        const key = `${Math.trunc(hsv.h / 20)}_${Math.trunc(hsv.s * 4)}_${Math.trunc(hsv.v * 4)}`;
+        let list = bins.get(key);
+        if (!list) { list = []; bins.set(key, list); }
+        list.push(p);
+      }
+    }
+    let bestKey = "", bestCount = 0;
+    for (const [k, list] of bins) {
+      if (list.length > bestCount) { bestCount = list.length; bestKey = k; }
+    }
+    if (!bestKey) return { rgb: [128, 128, 128], coverage: 0 };
+    return { rgb: avgOf(bins.get(bestKey)), coverage: bestCount / Math.max(1, total) };
+  }
+
+  let res = dominant(46);
+  /* 浅色衣料贴浅背景时放宽重试（与 analyzeImage 同策略） */
+  if (res.coverage < 0.05) res = dominant(18);
+  return res;
+}
+
+module.exports = { analyzeImage, pickColor, itemColor };

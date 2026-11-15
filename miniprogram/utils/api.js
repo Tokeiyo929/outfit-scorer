@@ -55,6 +55,23 @@ function deleteInspiration(id) {
   return request("DELETE", `/api/inspirations/${id}`);
 }
 
+// ---------------- 衣服仓库 ----------------
+function listItems(limit = 60) {
+  return request("GET", `/api/items?limit=${limit}`);
+}
+
+function saveItem(photo, item) {
+  return request("POST", "/api/items", { photo, item });
+}
+
+function updateItem(id, body) {
+  return request("PUT", `/api/items/${id}`, body);
+}
+
+function deleteItem(id) {
+  return request("DELETE", `/api/items/${id}`);
+}
+
 // "M月d日 HH:mm"，与网页端一致
 function dateText(iso) {
   const d = new Date(iso);
@@ -64,4 +81,4 @@ function dateText(iso) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
 }
 
-module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, dateText };
+module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, listItems, saveItem, updateItem, deleteItem, dateText };
