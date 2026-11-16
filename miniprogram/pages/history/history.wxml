@@ -60,6 +60,8 @@
       <text class="chip {{edit.bottomLike ? 'on like' : 'like'}}" bindtap="toggleEditBottomLike">♥ 裤子</text>
     </view>
 
+    <text wx:if="{{edit.garmentText}}" class="garment-line">单品：{{edit.garmentText}}</text>
+
     <textarea class="comment-input" placeholder="说两句（可选）" maxlength="200"
               value="{{edit.comment}}" bindinput="onEditComment" auto-height />
 

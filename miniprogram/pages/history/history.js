@@ -95,6 +95,9 @@ Page({
         photoUrl: rec.photo_url || "",
         topName: rec.top.name,
         bottomName: rec.bottom.name,
+        garmentText: (Array.isArray(rec.garments) ? rec.garments : [])
+          .map((g) => `${g.category}·${g.name || (g.color && g.color.name) || ""}`)
+          .join(" × "),
       },
     });
   },

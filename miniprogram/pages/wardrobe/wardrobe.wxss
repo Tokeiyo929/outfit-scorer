@@ -51,6 +51,25 @@
   display: block;
   background: #f0efeb;
 }
+/* 没照片的单品（老数据回填生成）：纯色块占位 */
+.color-pic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.color-pic-name {
+  font-size: 22rpx;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.35);
+  padding: 0 10rpx;
+  text-align: center;
+}
+.color-pic-name.dark {
+  color: #2b2a28;
+  text-shadow: none;
+}
 .like-badge {
   position: absolute;
   left: 10rpx;
@@ -60,6 +79,20 @@
   color: #fff;
   font-size: 18rpx;
   font-weight: 600;
+}
+.cat-badge {
+  position: absolute;
+  right: 10rpx;
+  top: 10rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 999rpx;
+  background: rgba(43, 42, 40, 0.55);
+  color: #fff;
+  font-size: 18rpx;
+}
+.wear {
+  font-size: 20rpx;
+  color: #3a9e5f;
 }
 .info {
   padding: 8rpx 12rpx 12rpx;
@@ -225,6 +258,7 @@
   color: #2b2a28;
 }
 .chip.on {
+  background: #3a9e5f;
   color: #fff;
 }
 

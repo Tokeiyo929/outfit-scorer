@@ -134,6 +134,12 @@
         <text class="chip {{bottomLike ? 'on like' : 'like'}}" bindtap="toggleBottomLike">♥ 裤子</text>
       </view>
 
+      <view class="chip-row">
+        <text class="chip-title">单品</text>
+        <text class="chip {{topGarment ? 'on garment' : 'need'}}" bindtap="openGarmentPicker" data-slot="top">{{topGarment ? (topGarment.name || topGarment.color.name) : '上衣 · 选'}}</text>
+        <text class="chip {{bottomGarment ? 'on garment' : 'need'}}" bindtap="openGarmentPicker" data-slot="bottom">{{bottomGarment ? (bottomGarment.name || bottomGarment.color.name) : '裤子 · 选'}}</text>
+      </view>
+
       <view class="score-row">
         <view class="score-ring">
           <text class="score-num">{{score}}</text>
@@ -152,13 +158,46 @@
       <view class="btn-row">
         <button class="btn-ghost third-btn" bindtap="reCrop">重新识别</button>
         <button class="btn-main two-btn"
-                disabled="{{!topInfo || saveBusy}}"
+                disabled="{{!topInfo || !topGarment || !bottomGarment || saveBusy}}"
                 bindtap="save">{{saveBusy ? '保存中…' : '保存记录'}}</button>
       </view>
+      <text wx:if="{{topInfo && !topGarment || topInfo && !bottomGarment}}" class="garment-hint">上衣、裤子各从仓库选一件单品后才能保存</text>
       <text wx:if="{{saveState}}" class="save-state {{saveState === '已保存' ? 'ok' : 'fail'}}">{{saveState}}</text>
       <text class="cancel-link" bindtap="cancelPhoto">取消本次照片</text>
     </view>
   </block>
+</view>
+
+<!-- 单品选择浮层 -->
+<view wx:if="{{garmentPickerOpen}}" class="mask" bindtap="closeGarmentPicker">
+  <view class="sheet card" catchtap="noop">
+    <view class="sheet-title">{{garmentPickerSlot === 'top' ? '选上衣单品' : '选裤子单品'}}</view>
+    <text class="sheet-hint">从仓库挑今天穿的这件衣服</text>
+
+    <view wx:if="{{garmentBusy}}" class="g-state">
+      <text class="state-text">加载中…</text>
+    </view>
+    <view wx:elif="{{!garmentOptions.length}}" class="g-state">
+      <text class="state-text">仓库里还没有{{garmentPickerSlot === 'top' ? '打底/毛衣/外套' : '裤子'}}</text>
+      <button class="btn-main g-go" bindtap="goWardrobe">去仓库新建</button>
+    </view>
+    <scroll-view wx:else scroll-y class="g-list">
+      <view class="g-row" wx:for="{{garmentOptions}}" wx:key="id"
+            bindtap="pickGarment" data-id="{{item.id}}">
+        <image wx:if="{{item.photo_url}}" class="g-thumb" src="{{item.photo_url}}" mode="aspectFill" />
+        <view wx:else class="g-thumb" style="background: {{item.color.hex}};"></view>
+        <view class="g-info">
+          <text class="g-name">{{item.name || item.color.name}}</text>
+          <text class="g-meta">{{item.category}} · 穿{{item.wear_count}}次</text>
+        </view>
+        <text class="g-like" style="background: {{item.likeColor}};">{{item.likeLabel}}</text>
+      </view>
+    </scroll-view>
+
+    <view class="btn-row">
+      <button class="btn-ghost half-btn" bindtap="closeGarmentPicker">取消</button>
+    </view>
+  </view>
 </view>
 
 <!-- 隐藏工作画布：采样/导出/压缩共用 -->

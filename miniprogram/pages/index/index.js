@@ -11,6 +11,11 @@ const SAMPLE_EDGE = 260;      // 识别采样最长边
 // 搭配分析三档配色
 const HARMONY_COLORS = { "同色系": "#3a9e5f", "协调": "#4a90d9", "反差": "#e8613c" };
 
+// 单品：槽位对应的仓库分类 + 喜欢档展示
+const SLOT_CATEGORIES = { top: ["打底", "毛衣", "外套"], bottom: ["裤子"] };
+const GARMENT_LIKE_LABELS = ["偏喜欢", "很喜欢", "超喜欢"];
+const GARMENT_LIKE_COLORS = ["#6aa84f", "#3a9e5f", "#1f7a45"];
+
 function harmonyOf(top, bottom) {
   const res = cm.pairHarmony(top && top.hsl, bottom && bottom.hsl);
   return res ? { ...res, color: HARMONY_COLORS[res.type] || "#8a867e" } : null;
@@ -38,6 +43,14 @@ Page({
     topInfo: null,    // {hsl:{h,s,l}, hex, name, pos:{x,y}|null}
     bottomInfo: null,
     harmony: null,    // {type, desc, color} 上/下装配色分析
+    topGarment: null,    // 关联的单品 {id, name, category, color}
+    bottomGarment: null,
+
+    // 单品选择浮层
+    garmentPickerOpen: false,
+    garmentPickerSlot: "top",
+    garmentOptions: [],
+    garmentBusy: false,
     topBad: false,
     bottomBad: false,
     topLike: false,
@@ -249,6 +262,7 @@ Page({
       topBad: false, bottomBad: false,
       topLike: false, bottomLike: false,
       harmony: null,
+      topGarment: null, bottomGarment: null,
       pickMode: "top", score: 70, comment: "",
       saveState: "", boundary: 0.52,
     });
@@ -289,6 +303,7 @@ Page({
         pickMode: "top", score: 70, comment: "",
         saveState: "", topBad: false, bottomBad: false,
         topLike: false, bottomLike: false, harmony: null,
+        topGarment: null, bottomGarment: null,
       });
     } catch (e) {
       wx.hideLoading();
@@ -405,6 +420,52 @@ Page({
     this.setData({ pickMode: e.currentTarget.dataset.mode });
   },
 
+  // ---------------- 单品（从仓库挑） ----------------
+  async openGarmentPicker(e) {
+    const slot = e.currentTarget.dataset.slot === "bottom" ? "bottom" : "top";
+    this.setData({ garmentPickerOpen: true, garmentPickerSlot: slot, garmentBusy: true, garmentOptions: [] });
+    try {
+      const resp = await api.listItems(100);
+      const cats = SLOT_CATEGORIES[slot];
+      const options = resp.items
+        .filter((it) => cats.includes(it.category || "打底"))
+        .map((it) => ({
+          id: it.id,
+          name: it.name || "",
+          category: it.category || "",
+          color: it.color || {},
+          photo_url: it.photo_url || "",
+          wear_count: it.wear_count || 0,
+          likeLabel: GARMENT_LIKE_LABELS[it.like_level] || GARMENT_LIKE_LABELS[0],
+          likeColor: GARMENT_LIKE_COLORS[it.like_level] || GARMENT_LIKE_COLORS[0],
+        }));
+      if (this.data.garmentPickerOpen) this.setData({ garmentBusy: false, garmentOptions: options });
+    } catch (err) {
+      if (this.data.garmentPickerOpen) this.setData({ garmentBusy: false });
+      wx.showToast({ title: "单品加载失败", icon: "none" });
+    }
+  },
+
+  closeGarmentPicker() {
+    this.setData({ garmentPickerOpen: false });
+  },
+
+  pickGarment(e) {
+    const id = e.currentTarget.dataset.id;
+    const g = this.data.garmentOptions.find((o) => String(o.id) === String(id));
+    if (!g) return;
+    const garment = { id: g.id, name: g.name, category: g.category, color: g.color };
+    this.setData({
+      garmentPickerOpen: false,
+      [this.data.garmentPickerSlot === "bottom" ? "bottomGarment" : "topGarment"]: garment,
+    });
+  },
+
+  goWardrobe() {
+    this.setData({ garmentPickerOpen: false });
+    wx.switchTab({ url: "/pages/wardrobe/wardrobe" });
+  },
+
   toggleTopBad() { this.setData({ topBad: !this.data.topBad, topLike: false }); },
   toggleBottomBad() { this.setData({ bottomBad: !this.data.bottomBad, bottomLike: false }); },
   // 雷点/喜欢互斥：标喜先清雷，标雷先清喜
@@ -421,7 +482,7 @@ Page({
 
   // ---------------- 保存 ----------------
   canSave() {
-    return !!this.data.topInfo && !this.data.saveBusy;
+    return !!this.data.topInfo && !!this.data.topGarment && !!this.data.bottomGarment && !this.data.saveBusy;
   },
 
   async save() {
@@ -444,6 +505,10 @@ Page({
         bottomLike: this.data.bottomLike,
         grade: this.data.harmony ? this.data.harmony.type : "",
         sub: this.data.harmony ? this.data.harmony.desc : "",
+        garments: [
+          { id: this.data.topGarment.id, slot: "top" },
+          { id: this.data.bottomGarment.id, slot: "bottom" },
+        ],
       };
       await api.saveRecord(photo, record);
       this.setData({ saveBusy: false, saveState: "已保存" });

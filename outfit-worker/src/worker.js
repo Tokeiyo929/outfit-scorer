@@ -19,11 +19,69 @@ const json = (v, status = 200) => new Response(JSON.stringify(v), {
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS_HEADERS },
 });
 
+/* 老表改名（幂等）：outfit_records→outfits（穿搭表）、outfit_items→garments（服装表/单品库） */
+async function renameLegacyTables(sql) {
+  const reg = await sql`SELECT
+    to_regclass('outfits') AS outfits,
+    to_regclass('outfit_records') AS records,
+    to_regclass('garments') AS garments,
+    to_regclass('outfit_items') AS items`;
+  const r = reg[0] || {};
+  if (!r.outfits && r.records) await sql`ALTER TABLE outfit_records RENAME TO outfits`;
+  if (!r.garments && r.items) await sql`ALTER TABLE outfit_items RENAME TO garments`;
+  // 旧索引名删掉，下面按新表名重建（避免同列双索引）
+  await sql`DROP INDEX IF EXISTS outfit_records_created_idx`;
+  await sql`DROP INDEX IF EXISTS outfit_items_created_idx`;
+}
+
+/* 老穿搭回填单品关联（只跑一次）：按内联颜色建/复用单品，上衣→打底、裤子→裤子。
+   用 3 条集合式 SQL 完成（Workers 免费版单次调用限 50 次 DB 子请求，不能逐条循环） */
+async function backfillGarments(sql) {
+  // 1) 建单品：同分类同色去重
+  await sql`INSERT INTO garments (category, color_name, color_hex, color_hsl)
+    SELECT DISTINCT '打底', top_name, top_hex, top_hsl FROM outfits o
+    WHERE (o.top_name <> '' OR o.top_hex <> '')
+      AND NOT EXISTS (SELECT 1 FROM outfit_garments og WHERE og.outfit_id = o.id)
+      AND NOT EXISTS (SELECT 1 FROM garments g
+        WHERE g.category = '打底' AND g.color_name = o.top_name AND g.color_hex = o.top_hex)`;
+  await sql`INSERT INTO garments (category, color_name, color_hex, color_hsl)
+    SELECT DISTINCT '裤子', bottom_name, bottom_hex, bottom_hsl FROM outfits o
+    WHERE (o.bottom_name <> '' OR o.bottom_hex <> '')
+      AND NOT EXISTS (SELECT 1 FROM outfit_garments og WHERE og.outfit_id = o.id)
+      AND NOT EXISTS (SELECT 1 FROM garments g
+        WHERE g.category = '裤子' AND g.color_name = o.bottom_name AND g.color_hex = o.bottom_hex)`;
+
+  // 2) 关联：按颜色把单品挂回没有对应槽位关联的老穿搭
+  await sql`INSERT INTO outfit_garments (outfit_id, garment_id, slot)
+    SELECT DISTINCT o.id, gg.id, 'top' FROM outfits o
+    CROSS JOIN LATERAL (
+      SELECT g.id FROM garments g
+      WHERE g.category = '打底' AND g.color_name = o.top_name AND g.color_hex = o.top_hex
+      ORDER BY g.id LIMIT 1
+    ) AS gg(id)
+    WHERE (o.top_name <> '' OR o.top_hex <> '')
+      AND NOT EXISTS (SELECT 1 FROM outfit_garments og WHERE og.outfit_id = o.id AND og.slot = 'top')
+    ON CONFLICT DO NOTHING`;
+  await sql`INSERT INTO outfit_garments (outfit_id, garment_id, slot)
+    SELECT DISTINCT o.id, gg.id, 'bottom' FROM outfits o
+    CROSS JOIN LATERAL (
+      SELECT g.id FROM garments g
+      WHERE g.category = '裤子' AND g.color_name = o.bottom_name AND g.color_hex = o.bottom_hex
+      ORDER BY g.id LIMIT 1
+    ) AS gg(id)
+    WHERE (o.bottom_name <> '' OR o.bottom_hex <> '')
+      AND NOT EXISTS (SELECT 1 FROM outfit_garments og WHERE og.outfit_id = o.id AND og.slot = 'bottom')
+    ON CONFLICT DO NOTHING`;
+}
+
 let schemaPromise;
 function ensureSchema(sql) {
   if (!schemaPromise) {
     schemaPromise = (async () => {
-      await sql`CREATE TABLE IF NOT EXISTS outfit_records (
+      await renameLegacyTables(sql);
+
+      // 穿搭表（原 outfit_records）
+      await sql`CREATE TABLE IF NOT EXISTS outfits (
         id BIGSERIAL PRIMARY KEY,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         photo_key VARCHAR(300) NOT NULL DEFAULT '',
@@ -39,23 +97,20 @@ function ensureSchema(sql) {
         sub VARCHAR(200) NOT NULL DEFAULT '',
         comments TEXT NOT NULL DEFAULT '[]'
       )`;
-      await sql`CREATE INDEX IF NOT EXISTS outfit_records_created_idx ON outfit_records (created_at DESC)`;
-      await sql`ALTER TABLE outfit_records ADD COLUMN IF NOT EXISTS comment TEXT NOT NULL DEFAULT ''`;
-      await sql`ALTER TABLE outfit_records ADD COLUMN IF NOT EXISTS top_bad BOOLEAN NOT NULL DEFAULT false`;
-      await sql`ALTER TABLE outfit_records ADD COLUMN IF NOT EXISTS bottom_bad BOOLEAN NOT NULL DEFAULT false`;
-      await sql`ALTER TABLE outfit_records ADD COLUMN IF NOT EXISTS top_like BOOLEAN NOT NULL DEFAULT false`;
-      await sql`ALTER TABLE outfit_records ADD COLUMN IF NOT EXISTS bottom_like BOOLEAN NOT NULL DEFAULT false`;
-      await sql`CREATE TABLE IF NOT EXISTS outfit_inspirations (
+      await sql`CREATE INDEX IF NOT EXISTS outfits_created_idx ON outfits (created_at DESC)`;
+      await sql`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS comment TEXT NOT NULL DEFAULT ''`;
+      await sql`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS top_bad BOOLEAN NOT NULL DEFAULT false`;
+      await sql`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS bottom_bad BOOLEAN NOT NULL DEFAULT false`;
+      await sql`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS top_like BOOLEAN NOT NULL DEFAULT false`;
+      await sql`ALTER TABLE outfits ADD COLUMN IF NOT EXISTS bottom_like BOOLEAN NOT NULL DEFAULT false`;
+
+      // 服装表（单品库，原 outfit_items）
+      await sql`CREATE TABLE IF NOT EXISTS garments (
         id BIGSERIAL PRIMARY KEY,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         photo_key VARCHAR(300) NOT NULL DEFAULT '',
-        note TEXT NOT NULL DEFAULT ''
-      )`;
-      await sql`CREATE INDEX IF NOT EXISTS outfit_inspirations_created_idx ON outfit_inspirations (created_at DESC)`;
-      await sql`CREATE TABLE IF NOT EXISTS outfit_items (
-        id BIGSERIAL PRIMARY KEY,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-        photo_key VARCHAR(300) NOT NULL DEFAULT '',
+        category VARCHAR(16) NOT NULL DEFAULT '打底',
+        name VARCHAR(64) NOT NULL DEFAULT '',
         color_name VARCHAR(64) NOT NULL DEFAULT '',
         color_hex VARCHAR(8) NOT NULL DEFAULT '',
         color_hsl VARCHAR(64) NOT NULL DEFAULT '',
@@ -63,7 +118,36 @@ function ensureSchema(sql) {
         location VARCHAR(64) NOT NULL DEFAULT '',
         note TEXT NOT NULL DEFAULT ''
       )`;
-      await sql`CREATE INDEX IF NOT EXISTS outfit_items_created_idx ON outfit_items (created_at DESC)`;
+      await sql`ALTER TABLE garments ADD COLUMN IF NOT EXISTS category VARCHAR(16) NOT NULL DEFAULT '打底'`;
+      await sql`ALTER TABLE garments ADD COLUMN IF NOT EXISTS name VARCHAR(64) NOT NULL DEFAULT ''`;
+      await sql`CREATE INDEX IF NOT EXISTS garments_created_idx ON garments (created_at DESC)`;
+      await sql`CREATE INDEX IF NOT EXISTS garments_category_idx ON garments (category)`;
+
+      // 穿搭 × 单品关联（slot 预留 top/bottom/以后鞋包等）
+      await sql`CREATE TABLE IF NOT EXISTS outfit_garments (
+        outfit_id BIGINT NOT NULL REFERENCES outfits(id) ON DELETE CASCADE,
+        garment_id BIGINT NOT NULL REFERENCES garments(id) ON DELETE CASCADE,
+        slot VARCHAR(8) NOT NULL DEFAULT '',
+        PRIMARY KEY (outfit_id, garment_id)
+      )`;
+      await sql`CREATE INDEX IF NOT EXISTS outfit_garments_garment_idx ON outfit_garments (garment_id)`;
+      await sql`CREATE TABLE IF NOT EXISTS outfit_meta (k VARCHAR(64) PRIMARY KEY, v VARCHAR(64) NOT NULL DEFAULT '')`;
+
+      // 灵感收藏
+      await sql`CREATE TABLE IF NOT EXISTS outfit_inspirations (
+        id BIGSERIAL PRIMARY KEY,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        photo_key VARCHAR(300) NOT NULL DEFAULT '',
+        note TEXT NOT NULL DEFAULT ''
+      )`;
+      await sql`CREATE INDEX IF NOT EXISTS outfit_inspirations_created_idx ON outfit_inspirations (created_at DESC)`;
+
+      // 一次性回填：老穿搭按内联颜色补单品关联
+      const mark = await sql`SELECT v FROM outfit_meta WHERE k = 'garment_backfill_v1'`;
+      if (!mark.length) {
+        await backfillGarments(sql);
+        await sql`INSERT INTO outfit_meta (k, v) VALUES ('garment_backfill_v1', '1') ON CONFLICT DO NOTHING`;
+      }
     })().catch(error => { schemaPromise = null; throw error; });
   }
   return schemaPromise;
@@ -140,8 +224,37 @@ async function cosDeleteObject(env, key) {
   return res.ok;
 }
 
-/* ---------------- 记录 ---------------- */
-async function signRecords(env, rows) {
+/* ---------------- 记录（穿搭） ---------------- */
+/* 一次 JOIN 取这批穿搭关联的单品，按 outfit 分组 */
+async function loadGarmentsByOutfit(env, sql, rows) {
+  const map = new Map();
+  if (!rows.length) return map;
+  const ids = rows.map(r => Number(r.id));
+  const ogRows = await sql`SELECT og.outfit_id, og.slot,
+      g.id AS gid, g.photo_key AS gphoto, g.category, g.name AS gname,
+      g.color_name, g.color_hex, g.color_hsl, g.like_level
+    FROM outfit_garments og JOIN garments g ON g.id = og.garment_id
+    WHERE og.outfit_id = ANY(${ids}::bigint[])
+    ORDER BY og.slot DESC`;
+  for (const g of ogRows) {
+    const key = String(g.outfit_id);
+    const item = {
+      id: g.gid,
+      slot: g.slot || "",
+      category: g.category || "",
+      name: g.gname || "",
+      color: { name: g.color_name, hex: g.color_hex, hsl: g.color_hsl },
+      like_level: g.like_level,
+    };
+    if (g.gphoto) item.photo_url = await cosSignedUrl(env, g.gphoto);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(item);
+  }
+  return map;
+}
+
+async function signRecords(env, sql, rows) {
+  const garmentsByOutfit = await loadGarmentsByOutfit(env, sql, rows);
   return Promise.all(rows.map(async r => {
     const out = {
       id: r.id,
@@ -157,6 +270,7 @@ async function signRecords(env, rows) {
       bottom_bad: !!r.bottom_bad,
       top_like: !!r.top_like,
       bottom_like: !!r.bottom_like,
+      garments: garmentsByOutfit.get(String(r.id)) || [],
     };
     if (r.photo_key) out.photo_url = await cosSignedUrl(env, r.photo_key);
     return out;
@@ -188,6 +302,29 @@ async function storePhoto(env, parsed) {
   return key;
 }
 
+/* 标志位兼容：蛇形优先，驼峰兜底（小程序端发驼峰，老网页端发蛇形） */
+const flagOf = (obj, snake, camel) => !!(obj && (obj[snake] !== undefined ? obj[snake] : obj[camel]));
+
+/* 关联穿搭单品：{id} 关联已有；无 id 但带颜色则新建单品（老网页端容错） */
+async function linkGarments(sql, outfitId, list) {
+  if (!Array.isArray(list)) return;
+  for (const g of list) {
+    if (!g) continue;
+    let gid = g.id ? Number(g.id) : 0;
+    if (!gid && g.color) {
+      const f = garmentFields(g);
+      const ins = await sql`INSERT INTO garments
+        (category, name, color_name, color_hex, color_hsl, like_level, location, note)
+        VALUES (${f.category}, ${f.name}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl},
+                ${f.like_level}, ${f.location}, ${f.note}) RETURNING id`;
+      gid = Number(ins[0].id);
+    }
+    if (!gid) continue;
+    await sql`INSERT INTO outfit_garments (outfit_id, garment_id, slot)
+      VALUES (${outfitId}, ${gid}, ${String(g.slot || "").slice(0, 8)}) ON CONFLICT DO NOTHING`;
+  }
+}
+
 async function saveRecord(env, body) {
   const rec = body && body.record;
   const parsed = parsePhoto(body && body.photo);
@@ -201,7 +338,7 @@ async function saveRecord(env, body) {
   await ensureSchema(sql);
   const t = (rec && rec.top) || {}, b = (rec && rec.bottom) || {};
   const rows = await sql`
-    INSERT INTO outfit_records
+    INSERT INTO outfits
       (photo_key, top_name, top_hex, top_hsl, bottom_name, bottom_hex, bottom_hsl,
        boundary, score, comment, top_bad, bottom_bad, top_like, bottom_like, grade, sub)
     VALUES
@@ -210,20 +347,21 @@ async function saveRecord(env, body) {
        ${Number(rec && rec.boundary) || 0.52},
        ${Math.max(0, Math.min(100, Math.round(Number(rec && rec.score) || 0)))},
        ${String((rec && rec.comment) || "")},
-       ${!!(rec && rec.top_bad)}, ${!!(rec && rec.bottom_bad)},
-       ${!!(rec && rec.top_like)}, ${!!(rec && rec.bottom_like)},
+       ${flagOf(rec, "top_bad", "topBad")}, ${flagOf(rec, "bottom_bad", "bottomBad")},
+       ${flagOf(rec, "top_like", "topLike")}, ${flagOf(rec, "bottom_like", "bottomLike")},
        ${String((rec && rec.grade) || "").slice(0, 16)}, ${String((rec && rec.sub) || "").slice(0, 200)})
     RETURNING id, created_at`;
+  await linkGarments(sql, rows[0].id, rec && rec.garments);
   const photoUrl = await cosSignedUrl(env, key);
   return json({ ok: true, id: rows[0].id, created_at: rows[0].created_at, photo_key: key, photo_url: photoUrl });
 }
 
-/* 编辑历史记录：评分/点评/雷点，可选换照片（传了就传 COS 新key、删旧图） */
+/* 编辑历史记录：评分/点评/雷点，可选换照片+改单品组成（传了就传 COS 新key、删旧图） */
 async function updateRecord(env, id, body) {
   const rec = body || {};
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT id, photo_key FROM outfit_records WHERE id = ${id}`;
+  const rows = await sql`SELECT id, photo_key FROM outfits WHERE id = ${id}`;
   if (!rows.length) return json({ error: "记录不存在" }, 404);
 
   const parsed = parsePhoto(rec.photo);
@@ -236,15 +374,20 @@ async function updateRecord(env, id, body) {
   }
 
   await sql`
-    UPDATE outfit_records SET
+    UPDATE outfits SET
       score = ${Math.max(0, Math.min(100, Math.round(Number(rec.score) || 0)))},
       comment = ${String(rec.comment || "")},
-      top_bad = ${!!rec.top_bad},
-      bottom_bad = ${!!rec.bottom_bad},
-      top_like = ${!!rec.top_like},
-      bottom_like = ${!!rec.bottom_like},
+      top_bad = ${flagOf(rec, "top_bad", "topBad")},
+      bottom_bad = ${flagOf(rec, "bottom_bad", "bottomBad")},
+      top_like = ${flagOf(rec, "top_like", "topLike")},
+      bottom_like = ${flagOf(rec, "bottom_like", "bottomLike")},
       photo_key = ${photoKey}
     WHERE id = ${id}`;
+  // 只有显式传 garments 才替换组成，否则保留原关联
+  if (Array.isArray(rec.garments)) {
+    await sql`DELETE FROM outfit_garments WHERE outfit_id = ${id}`;
+    await linkGarments(sql, id, rec.garments);
+  }
   const photoUrl = photoKey ? await cosSignedUrl(env, photoKey) : "";
   return json({ ok: true, id, photo_url: photoUrl });
 }
@@ -254,19 +397,19 @@ async function listRecords(env, url) {
   const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT * FROM outfit_records ORDER BY created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`;
-  const records = await signRecords(env, rows);
+  const rows = await sql`SELECT * FROM outfits ORDER BY created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`;
+  const records = await signRecords(env, sql, rows);
   return json({ records, has_more: rows.length === limit });
 }
 
 async function deleteRecord(env, id) {
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT photo_key FROM outfit_records WHERE id = ${id}`;
+  const rows = await sql`SELECT photo_key FROM outfits WHERE id = ${id}`;
   if (!rows.length) return json({ error: "记录不存在" }, 404);
   let photo_deleted = false;
   if (rows[0].photo_key) photo_deleted = await cosDeleteObject(env, rows[0].photo_key);
-  await sql`DELETE FROM outfit_records WHERE id = ${id}`;
+  await sql`DELETE FROM outfits WHERE id = ${id}`;
   return json({ ok: true, photo_deleted });
 }
 
@@ -315,12 +458,15 @@ async function deleteInspiration(env, id) {
   return json({ ok: true, photo_deleted });
 }
 
-/* ---------------- 衣服仓库（自己衣服的照片：识色/喜欢档/位置/评价） ---------------- */
+/* ---------------- 服装表（单品库：自己衣服的照片：分类/识色/喜欢档/位置/评价） ---------------- */
 const clampLike = (v) => Math.max(0, Math.min(2, Math.round(Number(v) || 0)));
+const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子"];
 
-function itemFields(it) {
+function garmentFields(it) {
   const c = (it && it.color) || {};
   return {
+    category: CATEGORIES.includes(it && it.category) ? it.category : "打底",
+    name: String((it && it.name) || "").slice(0, 64),
     color_name: String(c.name || ""),
     color_hex: String(c.hex || ""),
     color_hsl: String(c.hsl || ""),
@@ -335,10 +481,13 @@ async function signItems(env, rows) {
     const out = {
       id: r.id,
       created_at: r.created_at,
+      category: r.category || "",
+      name: r.name || "",
       color: { name: r.color_name, hex: r.color_hex, hsl: r.color_hsl },
       like_level: r.like_level,
       location: r.location || "",
       note: r.note || "",
+      wear_count: Number(r.wear_count || 0),
     };
     if (r.photo_key) out.photo_url = await cosSignedUrl(env, r.photo_key);
     return out;
@@ -350,7 +499,11 @@ async function listItems(env, url) {
   const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT * FROM outfit_items ORDER BY like_level DESC, created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`;
+  const rows = await sql`SELECT g.*, COUNT(og.outfit_id)::int AS wear_count
+    FROM garments g LEFT JOIN outfit_garments og ON og.garment_id = g.id
+    GROUP BY g.id
+    ORDER BY g.like_level DESC, g.created_at DESC, g.id DESC
+    LIMIT ${limit} OFFSET ${offset}`;
   const items = await signItems(env, rows);
   return json({ items, has_more: rows.length === limit });
 }
@@ -362,21 +515,22 @@ async function saveItem(env, body) {
   const key = await storePhoto(env, parsed);
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const f = itemFields(body && body.item);
+  const f = garmentFields(body && body.item);
   const rows = await sql`
-    INSERT INTO outfit_items (photo_key, color_name, color_hex, color_hsl, like_level, location, note)
-    VALUES (${key}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl}, ${f.like_level}, ${f.location}, ${f.note})
+    INSERT INTO garments (photo_key, category, name, color_name, color_hex, color_hsl, like_level, location, note)
+    VALUES (${key}, ${f.category}, ${f.name}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl},
+            ${f.like_level}, ${f.location}, ${f.note})
     RETURNING id, created_at`;
   const photoUrl = await cosSignedUrl(env, key);
   return json({ ok: true, id: rows[0].id, created_at: rows[0].created_at, photo_key: key, photo_url: photoUrl });
 }
 
-/* 编辑仓库衣服：喜欢档/位置/评价/颜色，可选换照片（传了就传 COS 新key、删旧图） */
+/* 编辑单品：分类/名称/喜欢档/位置/评价/颜色，可选换照片（传了就传 COS 新key、删旧图） */
 async function updateItem(env, id, body) {
   const it = body || {};
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT id, photo_key FROM outfit_items WHERE id = ${id}`;
+  const rows = await sql`SELECT id, photo_key FROM garments WHERE id = ${id}`;
   if (!rows.length) return json({ error: "衣服不存在" }, 404);
 
   const parsed = parsePhoto(it.photo);
@@ -388,9 +542,11 @@ async function updateItem(env, id, body) {
     photoKey = newKey;
   }
 
-  const f = itemFields(it);
+  const f = garmentFields(it);
   await sql`
-    UPDATE outfit_items SET
+    UPDATE garments SET
+      category = ${f.category},
+      name = ${f.name},
       color_name = ${f.color_name},
       color_hex = ${f.color_hex},
       color_hsl = ${f.color_hsl},
@@ -406,11 +562,11 @@ async function updateItem(env, id, body) {
 async function deleteItem(env, id) {
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT photo_key FROM outfit_items WHERE id = ${id}`;
+  const rows = await sql`SELECT photo_key FROM garments WHERE id = ${id}`;
   if (!rows.length) return json({ error: "衣服不存在" }, 404);
   let photo_deleted = false;
   if (rows[0].photo_key) photo_deleted = await cosDeleteObject(env, rows[0].photo_key);
-  await sql`DELETE FROM outfit_items WHERE id = ${id}`;
+  await sql`DELETE FROM garments WHERE id = ${id}`;
   return json({ ok: true, photo_deleted });
 }
 
@@ -421,15 +577,16 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
     try {
       if (path === "/api/health") return json({ ok: true, ts: Date.now() });
-      if (path === "/api/records" && request.method === "GET") return await listRecords(env, url);
-      if (path === "/api/records" && request.method === "POST") return await saveRecord(env, await request.json());
-      if (path.startsWith("/api/records/") && request.method === "PUT") {
-        const id = Number(path.slice("/api/records/".length));
+      // 穿搭：/api/records 为老路径别名
+      if ((path === "/api/records" || path === "/api/outfits") && request.method === "GET") return await listRecords(env, url);
+      if ((path === "/api/records" || path === "/api/outfits") && request.method === "POST") return await saveRecord(env, await request.json());
+      if (request.method === "PUT" && (path.startsWith("/api/records/") || path.startsWith("/api/outfits/"))) {
+        const id = Number(path.slice(path.lastIndexOf("/") + 1));
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await updateRecord(env, id, await request.json());
       }
-      if (path.startsWith("/api/records/") && request.method === "DELETE") {
-        const id = Number(path.slice("/api/records/".length));
+      if (request.method === "DELETE" && (path.startsWith("/api/records/") || path.startsWith("/api/outfits/"))) {
+        const id = Number(path.slice(path.lastIndexOf("/") + 1));
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await deleteRecord(env, id);
       }
@@ -440,15 +597,16 @@ export default {
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await deleteInspiration(env, id);
       }
-      if (path === "/api/items" && request.method === "GET") return await listItems(env, url);
-      if (path === "/api/items" && request.method === "POST") return await saveItem(env, await request.json());
-      if (path.startsWith("/api/items/") && request.method === "PUT") {
-        const id = Number(path.slice("/api/items/".length));
+      // 单品：/api/items 为老路径别名
+      if ((path === "/api/items" || path === "/api/garments") && request.method === "GET") return await listItems(env, url);
+      if ((path === "/api/items" || path === "/api/garments") && request.method === "POST") return await saveItem(env, await request.json());
+      if (request.method === "PUT" && (path.startsWith("/api/items/") || path.startsWith("/api/garments/"))) {
+        const id = Number(path.slice(path.lastIndexOf("/") + 1));
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await updateItem(env, id, await request.json());
       }
-      if (path.startsWith("/api/items/") && request.method === "DELETE") {
-        const id = Number(path.slice("/api/items/".length));
+      if (request.method === "DELETE" && (path.startsWith("/api/items/") || path.startsWith("/api/garments/"))) {
+        const id = Number(path.slice(path.lastIndexOf("/") + 1));
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await deleteItem(env, id);
       }

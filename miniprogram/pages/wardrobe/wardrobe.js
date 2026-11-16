@@ -9,6 +9,18 @@ const api = require("../../utils/api");
 const LIKE_LABELS = ["偏喜欢", "很喜欢", "超喜欢"];
 const LIKE_COLORS = ["#6aa84f", "#3a9e5f", "#1f7a45"];
 
+// 单品分类
+const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子"];
+
+// 色块卡片文字黑/白：按 hex 亮度
+function needDarkText(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return false;
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+}
+
 Page({
   data: {
     list: [],
@@ -18,12 +30,15 @@ Page({
     // 三档喜欢度（wxml 不能调函数，预置常量）
     likeLabels: LIKE_LABELS,
     likeColors: LIKE_COLORS,
+    categories: CATEGORIES,
 
     // 添加浮层
     addOpen: false,
     pendingPath: "",
     pendingColor: null, // { name, hex, hsl }
     pickPos: null,      // 手动取色标记点（px，相对预览框）
+    category: "打底",
+    name: "",
     likeLevel: 0,
     location: "",
     note: "",
@@ -31,7 +46,7 @@ Page({
 
     // 编辑浮层
     editOpen: false,
-    edit: null, // { id, photoUrl, color, likeLevel, location, note }
+    edit: null, // { id, photoUrl, color, category, name, likeLevel, location, note }
     newPhotoPath: "",
     editPickPos: null,
     editBusy: false,
@@ -71,6 +86,9 @@ Page({
         list: resp.items.map((r) => ({
           ...r,
           dateText: api.dateText(r.created_at),
+          category: r.category || "打底",
+          displayName: r.name || (r.color && r.color.name) || "未命名",
+          darkText: needDarkText(r.color && r.color.hex),
           like: {
             label: LIKE_LABELS[r.like_level] || LIKE_LABELS[0],
             color: LIKE_COLORS[r.like_level] || LIKE_COLORS[0],
@@ -148,6 +166,7 @@ Page({
           pendingPath: path,
           pendingColor: color,
           pickPos: null,
+          category: "打底", name: "",
           likeLevel: 0, location: "", note: "", error: "",
         });
       },
@@ -183,6 +202,14 @@ Page({
     this.setData({ likeLevel: Number(e.currentTarget.dataset.level) || 0 });
   },
 
+  pickCategory(e) {
+    this.setData({ category: e.currentTarget.dataset.cat || "打底" });
+  },
+
+  onNameInput(e) {
+    this.setData({ name: e.detail.value });
+  },
+
   onLocationInput(e) {
     this.setData({ location: e.detail.value });
   },
@@ -192,7 +219,7 @@ Page({
   },
 
   cancelAdd() {
-    this.setData({ addOpen: false, pendingPath: "", pendingColor: null, pickPos: null, likeLevel: 0, location: "", note: "" });
+    this.setData({ addOpen: false, pendingPath: "", pendingColor: null, pickPos: null, category: "打底", name: "", likeLevel: 0, location: "", note: "" });
   },
 
   async saveAdd() {
@@ -203,6 +230,8 @@ Page({
       const photo = await this.work.compressToDataUrl(this.data.pendingPath);
       await api.saveItem(photo, {
         color: this.data.pendingColor || { name: "", hex: "", hsl: "" },
+        category: this.data.category,
+        name: (this.data.name || "").trim(),
         likeLevel: this.data.likeLevel,
         location: (this.data.location || "").trim(),
         note: (this.data.note || "").trim(),
@@ -229,6 +258,8 @@ Page({
         id: rec.id,
         photoUrl: rec.photo_url || "",
         color: rec.color || { name: "", hex: "", hsl: "" },
+        category: rec.category || "打底",
+        name: rec.name || "",
         likeLevel: rec.like_level || 0,
         location: rec.location || "",
         note: rec.note || "",
@@ -281,6 +312,14 @@ Page({
     this.setData({ "edit.likeLevel": Number(e.currentTarget.dataset.level) || 0 });
   },
 
+  pickEditCategory(e) {
+    this.setData({ "edit.category": e.currentTarget.dataset.cat || "打底" });
+  },
+
+  onEditNameInput(e) {
+    this.setData({ "edit.name": e.detail.value });
+  },
+
   onEditLocationInput(e) {
     this.setData({ "edit.location": e.detail.value });
   },
@@ -324,6 +363,8 @@ Page({
       const ed = this.data.edit;
       await api.updateItem(ed.id, {
         color: ed.color,
+        category: ed.category,
+        name: (ed.name || "").trim(),
         likeLevel: ed.likeLevel,
         location: (ed.location || "").trim(),
         note: (ed.note || "").trim(),

@@ -6,19 +6,24 @@
 
   <view wx:elif="{{!list.length}}" class="state">
     <text class="state-text">仓库还是空的</text>
-    <text class="state-hint">把不常穿、怕忘掉的衣服拍进来：自动识别颜色，标好喜欢档和放在哪儿</text>
+    <text class="state-hint">先建单品（拍照自动识色），打卡时从仓库挑今天穿的</text>
     <text wx:if="{{error}}" class="state-err">{{error}}</text>
   </view>
 
   <view wx:else class="grid">
     <view class="cell card" wx:for="{{list}}" wx:key="id" bindtap="openEdit" data-id="{{item.id}}">
-      <image class="pic" src="{{item.photo_url}}" mode="aspectFill" lazy-load />
+      <image wx:if="{{item.photo_url}}" class="pic" src="{{item.photo_url}}" mode="aspectFill" lazy-load />
+      <view wx:else class="pic color-pic" style="background: {{item.color.hex}};">
+        <text class="color-pic-name {{item.darkText ? 'dark' : ''}}">{{item.displayName}}</text>
+      </view>
       <view class="like-badge" style="background: {{item.like.color}};">{{item.like.label}}</view>
+      <view class="cat-badge">{{item.category}}</view>
       <view class="info">
         <view class="color-line">
           <view class="dot" style="background: {{item.color.hex}};" />
-          <text class="color-name">{{item.color.name}}</text>
+          <text class="color-name">{{item.displayName}}</text>
         </view>
+        <text wx:if="{{item.wear_count}}" class="wear">穿了{{item.wear_count}}次</text>
         <text wx:if="{{item.location}}" class="loc">📍 {{item.location}}</text>
         <text wx:if="{{item.note}}" class="note">💬 {{item.note}}</text>
       </view>
@@ -49,6 +54,16 @@
       <text class="color-name">{{pendingColor.name}}</text>
       <text class="color-hex">{{pendingColor.hex}}</text>
     </view>
+
+    <view class="chip-row">
+      <text class="chip-title">分类</text>
+      <block wx:for="{{categories}}" wx:key="*this">
+        <text class="chip {{category === item ? 'on' : ''}}" bindtap="pickCategory" data-cat="{{item}}">{{item}}</text>
+      </block>
+    </view>
+
+    <input class="loc-input" placeholder="单品名（可选，比如：白T恤）"
+           maxlength="20" value="{{name}}" bindinput="onNameInput" />
 
     <view class="chip-row">
       <text class="chip-title">喜欢</text>
@@ -97,6 +112,16 @@
       <text class="color-name">{{edit.color.name}}</text>
       <text class="color-hex">{{edit.color.hex}}</text>
     </view>
+
+    <view class="chip-row">
+      <text class="chip-title">分类</text>
+      <block wx:for="{{categories}}" wx:key="*this">
+        <text class="chip {{edit.category === item ? 'on' : ''}}" bindtap="pickEditCategory" data-cat="{{item}}">{{item}}</text>
+      </block>
+    </view>
+
+    <input class="loc-input" placeholder="单品名（可选，比如：白T恤）"
+           maxlength="20" value="{{edit.name}}" bindinput="onEditNameInput" />
 
     <view class="chip-row">
       <text class="chip-title">喜欢</text>
