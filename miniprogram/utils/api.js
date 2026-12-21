@@ -78,6 +78,28 @@ function deleteItem(id) {
   return request("DELETE", `/api/items/${id}`);
 }
 
+// ---------------- AI 试穿（阿里云百炼 aitryon-plus） ----------------
+function tryonPersonGet() {
+  return request("GET", `/api/tryons/person`);
+}
+
+function tryonPersonPut(photo) {
+  return request("PUT", `/api/tryons/person`, { photo });
+}
+
+// personPhoto 可选：空串表示复用已存的默认身材照
+function tryonCreate(garmentId, personPhoto) {
+  return request("POST", `/api/tryons`, { garment_id: garmentId, person_photo: personPhoto });
+}
+
+function tryonGet(id) {
+  return request("GET", `/api/tryons/${id}`);
+}
+
+function listTryons(limit = 30) {
+  return request("GET", `/api/tryons?limit=${limit}`);
+}
+
 // "M月d日 HH:mm"，与网页端一致
 function dateText(iso) {
   const d = new Date(iso);
@@ -87,4 +109,4 @@ function dateText(iso) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
 }
 
-module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, listItems, saveItem, updateItem, deleteItem, getStats, dateText };
+module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, listItems, saveItem, updateItem, deleteItem, getStats, dateText, tryonPersonGet, tryonPersonPut, tryonCreate, tryonGet, listTryons };

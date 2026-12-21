@@ -1,0 +1,79 @@
+<view class="wrap">
+
+  <!-- 我的身材照 -->
+  <view class="card person-card">
+    <view class="sec-title">我的身材照</view>
+    <view class="person-box">
+      <image wx:if="{{personUrl}}" class="person-img" src="{{personUrl}}" mode="aspectFill" bindtap="choosePerson" />
+      <view wx:else class="person-empty" bindtap="choosePerson">
+        <text class="person-empty-icon">🧍</text>
+        <text class="person-empty-text">拍一张全身照（或选相册图）</text>
+        <text class="person-empty-hint">纯色背景+全身正面效果最好</text>
+      </view>
+      <view wx:if="{{personBusy}}" class="person-mask"><text>上传中…</text></view>
+    </view>
+    <view wx:if="{{personUrl}}" class="person-actions">
+      <button class="btn-ghost person-btn" bindtap="choosePerson">换一张</button>
+      <text class="person-tip">换好后直接生成即可，无需重传</text>
+    </view>
+  </view>
+
+  <!-- 选衣服 -->
+  <view class="card">
+    <view class="sec-title">选一件衣服</view>
+    <view wx:if="{{!items.length}}" class="state">
+      <text class="state-text">上衣和裤子类还没有单品</text>
+      <text class="state-hint">先去仓库收几件</text>
+    </view>
+    <scroll-view wx:else scroll-x class="garment-bar" enhanced show-scrollbar="{{false}}">
+      <view class="g-item {{selectedId === item.id ? 'on' : ''}}"
+            wx:for="{{items}}" wx:key="id"
+            bindtap="pickGarment" data-id="{{item.id}}">
+        <image wx:if="{{item.photoUrl}}" class="g-pic" src="{{item.photoUrl}}" mode="aspectFill" lazy-load />
+        <view wx:else class="g-pic g-nopic" style="background: {{item.colorHex}};">
+          <text class="g-nopic-txt {{item.darkText ? 'dark' : ''}}">拍图</text>
+        </view>
+        <view class="g-badge">{{item.category}}</view>
+        <text class="g-name">{{item.name}}</text>
+        <view wx:if="{{selectedId === item.id}}" class="g-check">✓</view>
+      </view>
+    </scroll-view>
+    <text class="g-hint">没照片的单品点一下就能补拍</text>
+  </view>
+
+  <!-- 生成 -->
+  <button class="btn-main gen-btn" disabled="{{genBusy}}" bindtap="generate">
+    {{genBusy ? 'AI 试穿中…' : '✨ 生成试穿'}}
+  </button>
+  <view wx:if="{{genHint}}" class="gen-hint">
+    <view class="gen-dots"><view class="dot1"></view><view class="dot2"></view><view class="dot3"></view></view>
+    <text>{{genHint}}</text>
+  </view>
+  <text wx:if="{{error}}" class="state-err inline-err">{{error}}</text>
+
+  <!-- 结果 -->
+  <view wx:if="{{result}}" class="card result-card">
+    <view class="sec-title">这次的上身效果</view>
+    <image class="result-img" src="{{result}}" mode="aspectFit" bindtap="previewResult" />
+    <view class="result-actions">
+      <button class="btn-main result-btn" bindtap="saveResult">存到相册</button>
+    </view>
+  </view>
+
+  <!-- 试穿记录 -->
+  <view class="card" wx:if="{{records.length}}">
+    <view class="sec-title">试穿记录</view>
+    <view class="rec-grid">
+      <view class="rec-cell" wx:for="{{records}}" wx:key="id"
+            bindtap="previewRecord" data-url="{{item.photoUrl}}">
+        <image class="rec-pic" src="{{item.photoUrl}}" mode="aspectFill" lazy-load />
+        <text class="rec-name">{{item.name}}</text>
+        <view class="rec-badge">{{item.slot}}</view>
+      </view>
+    </view>
+  </view>
+
+  <text wx:if="{{error && !items.length}}" class="state-err inline-err">{{error}}</text>
+</view>
+
+<canvas type="2d" id="workCanvas" class="work-canvas"></canvas>

@@ -121,6 +121,15 @@
   font-size: 22rpx;
   font-weight: 500;
 }
+.tryon-btn {
+  margin-left: auto;
+  font-size: 18rpx;
+  color: #e8613c;
+  border: 1rpx solid #e8613c;
+  border-radius: 999rpx;
+  padding: 2rpx 12rpx;
+  flex-shrink: 0;
+}
 .loc {
   font-size: 20rpx;
   color: #6f6b62;

@@ -3,7 +3,8 @@
     "pages/index/index",
     "pages/wardrobe/wardrobe",
     "pages/inspire/inspire",
-    "pages/history/history"
+    "pages/history/history",
+    "pages/tryon/tryon"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f6f5f1",
@@ -41,6 +42,12 @@
         "text": "历史",
         "iconPath": "assets/tab/clock.png",
         "selectedIconPath": "assets/tab/clock-active.png"
+      },
+      {
+        "pagePath": "pages/tryon/tryon",
+        "text": "试衣",
+        "iconPath": "assets/tab/tshirt.png",
+        "selectedIconPath": "assets/tab/tshirt-active.png"
       }
     ]
   },

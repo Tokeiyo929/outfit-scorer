@@ -49,6 +49,8 @@
         <view class="color-line">
           <view class="dot" style="background: {{item.color.hex}};" />
           <text class="color-name">{{item.displayName}}</text>
+          <text wx:if="{{tryonCats.indexOf(item.category) > -1}}" class="tryon-btn"
+                catchtap="goTryon" data-id="{{item.id}}">✨ AI试穿</text>
         </view>
         <text wx:if="{{item.wear_count}}" class="wear" catchtap="goGarmentHistory"
               data-id="{{item.id}}" data-name="{{item.displayName}}"

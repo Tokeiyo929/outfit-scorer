@@ -62,6 +62,8 @@ Page({
     likeLabels: LIKE_LABELS,
     likeColors: LIKE_COLORS,
     categories: CATEGORIES,
+    // 可 AI 试穿的分类（与 tryon 页同步）
+    tryonCats: ["打底", "毛衣", "外套", "内着", "裤子"],
 
     // 添加浮层
     addOpen: false,
@@ -191,6 +193,11 @@ Page({
     const { id, name, category, hex } = e.currentTarget.dataset;
     wx.setStorageSync("historyGarmentFilter", { id, name, category, hex });
     wx.switchTab({ url: "/pages/history/history" });
+  },
+
+  // 点「AI试穿」→ 跳试衣间并自动选中这件（catchtap 阻止触发卡片编辑）
+  goTryon(e) {
+    wx.navigateTo({ url: `/pages/tryon/tryon?garment_id=${e.currentTarget.dataset.id}` });
   },
 
   // ---------------- 识色帮手 ----------------

@@ -142,6 +142,21 @@ function ensureSchema(sql) {
       )`;
       await sql`CREATE INDEX IF NOT EXISTS outfit_inspirations_created_idx ON outfit_inspirations (created_at DESC)`;
 
+      // AI 试穿记录（阿里云百炼 aitryon-plus 异步任务，结果图转存 COS）
+      await sql`CREATE TABLE IF NOT EXISTS outfit_tryons (
+        id BIGSERIAL PRIMARY KEY,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+        garment_id BIGINT NOT NULL DEFAULT 0,
+        garment_name VARCHAR(64) NOT NULL DEFAULT '',
+        garment_slot VARCHAR(8) NOT NULL DEFAULT '',
+        person_key VARCHAR(300) NOT NULL DEFAULT '',
+        result_key VARCHAR(300) NOT NULL DEFAULT '',
+        status VARCHAR(16) NOT NULL DEFAULT 'pending',
+        task_id VARCHAR(128) NOT NULL DEFAULT '',
+        error TEXT NOT NULL DEFAULT ''
+      )`;
+      await sql`CREATE INDEX IF NOT EXISTS outfit_tryons_created_idx ON outfit_tryons (created_at DESC)`;
+
       // 一次性回填：老穿搭按内联颜色补单品关联
       const mark = await sql`SELECT v FROM outfit_meta WHERE k = 'garment_backfill_v1'`;
       if (!mark.length) {
@@ -222,6 +237,87 @@ async function cosDeleteObject(env, key) {
   const auth = await cosAuth("delete", "/" + key, host, secretId, secretKey, CONFIG.storage.signature_expiry);
   const res = await fetch(`https://${host}/${encodeURI(key)}?${auth}`, { method: "DELETE", headers: { "User-Agent": "outfit-worker" } });
   return res.ok;
+}
+
+/* ---------------- AI 试穿（阿里云百炼 aitryon-plus） ---------------- */
+/* 上装类映射 top_garment_url，裤子映射 bottom_garment_url；鞋子/袜子/配饰不支持 */
+const TRYON_TOP_CATEGORIES = ["打底", "毛衣", "外套", "内着"];
+const TRYON_BOTTOM_CATEGORIES = ["裤子"];
+
+function tryonSlotOf(category) {
+  if (TRYON_TOP_CATEGORIES.includes(category)) return "top";
+  if (TRYON_BOTTOM_CATEGORIES.includes(category)) return "bottom";
+  return "";
+}
+
+/* DashScope 统一外呼：Bearer key 认证，30s 超时；响应 JSON 解析失败时带上原文 */
+async function dashscopeFetch(env, path, init) {
+  const key = env.DASHSCOPE_API_KEY;
+  if (!key) throw new Error("试穿服务未配置：缺少 DASHSCOPE_API_KEY");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  try {
+    const res = await fetch(`https://dashscope.aliyuncs.com${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(init && init.headers) },
+      signal: controller.signal,
+    });
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) { /* 非 JSON 也带上原文报错 */ }
+    if (!res.ok) {
+      const msg = (data && (data.message || data.code)) || text.slice(0, 200);
+      throw new Error(`DashScope ${res.status}: ${msg}`);
+    }
+    return data;
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("DashScope 请求超时");
+    throw e;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/* 提交试穿任务，返回 task_id */
+async function tryonSubmit(env, personUrl, garmentUrl, slot) {
+  const input = { person_image_url: personUrl };
+  if (slot === "top") input.top_garment_url = garmentUrl;
+  else input.bottom_garment_url = garmentUrl;
+  const data = await dashscopeFetch(env, "/api/v1/services/aigc/virtualmodel/generation", {
+    method: "POST",
+    headers: { "X-DashScope-Async": "enable" },
+    body: JSON.stringify({ model: "aitryon-plus", input, parameters: { restore_face: true } }),
+  });
+  const taskId = data && data.output && data.output.task_id;
+  if (!taskId) throw new Error("试穿任务提交失败：无 task_id");
+  return taskId;
+}
+
+/* 查询异步任务：PENDING/RUNNING/SUCCEEDED/FAILED/CANCELED/UNKNOWN */
+async function tryonQueryTask(env, taskId) {
+  const data = await dashscopeFetch(env, `/api/v1/tasks/${encodeURIComponent(taskId)}`, { method: "GET" });
+  const out = (data && data.output) || {};
+  const status = String(out.task_status || "PENDING").toUpperCase();
+  const url = status === "SUCCEEDED" && out.results && out.results[0] && out.results[0].url;
+  return { status, url: url || "", msg: String(out.message || "").slice(0, 500) };
+}
+
+/* 把百炼给的临时结果图（24h 过期）拉下来转存 COS */
+async function fetchImageBytes(url) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 60000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error("试穿结果图下载失败: " + res.status);
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const contentType = res.headers.get("content-type") || "image/png";
+    return { buf, contentType, ext: contentType.includes("jpeg") ? "jpg" : "png" };
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("试穿结果图下载超时");
+    throw e;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 /* ---------------- 记录（穿搭） ---------------- */
@@ -764,6 +860,136 @@ async function deleteItem(env, id) {
   return json({ ok: true, photo_deleted });
 }
 
+/* ---------------- 试穿 handlers ---------------- */
+/* 发起试穿：人像可选（缺省复用 outfit_meta 默认身材照）→ 百炼提交异步任务 → 落库 pending */
+async function tryonCreate(env, body) {
+  const garmentId = Number(body && body.garment_id);
+  if (!Number.isInteger(garmentId) || garmentId <= 0) return json({ error: "非法 garment_id" }, 400);
+  const parsed = parsePhoto(body && body.person_photo);
+  if (parsed && parsed.error) return json({ error: parsed.error }, 413);
+
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const gRows = await sql`SELECT id, name, category, photo_key FROM garments WHERE id = ${garmentId}`;
+  if (!gRows.length) return json({ error: "衣服不存在" }, 404);
+  const g = gRows[0];
+  const slot = tryonSlotOf(g.category);
+  if (!slot) return json({ error: `「${g.category}」暂不支持试穿，先试试上衣和裤子` }, 400);
+  if (!g.photo_key) return json({ error: "这件单品还没有照片，先去仓库拍一张" }, 400);
+
+  let personKey;
+  if (parsed) {
+    // 传了新人像：存 COS 并顺手记为默认身材照，下次试穿可免传
+    personKey = await storePhoto(env, parsed);
+    await sql`INSERT INTO outfit_meta (k, v) VALUES ('person_photo_key', ${personKey})
+      ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`;
+  } else {
+    const meta = await sql`SELECT v FROM outfit_meta WHERE k = 'person_photo_key'`;
+    personKey = (meta.length && meta[0].v) || "";
+    if (!personKey) return json({ error: "还没设默认身材照，先去试衣间拍一张" }, 400);
+  }
+  const personUrl = await cosSignedUrl(env, personKey);
+  const garmentUrl = await cosSignedUrl(env, g.photo_key);
+
+  let taskId;
+  try {
+    taskId = await tryonSubmit(env, personUrl, garmentUrl, slot);
+  } catch (e) {
+    console.error("[tryon-create]", e && e.message);
+    return json({ error: (e && e.message) || "试穿任务提交失败" }, 502);
+  }
+  const rows = await sql`INSERT INTO outfit_tryons (garment_id, garment_name, garment_slot, person_key, status, task_id)
+    VALUES (${garmentId}, ${g.name || g.category}, ${slot}, ${personKey}, 'pending', ${taskId})
+    RETURNING id, created_at`;
+  return json({ ok: true, id: rows[0].id, created_at: rows[0].created_at, status: "pending" });
+}
+
+/* 查单个试穿：pending 时顺路去百炼轮询一次，SUCCEEDED 把结果图转存 COS 再返回 */
+async function tryonGet(env, id) {
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const rows = await sql`SELECT * FROM outfit_tryons WHERE id = ${id}`;
+  if (!rows.length) return json({ error: "试穿记录不存在" }, 404);
+  const r = rows[0];
+  const out = {
+    id: r.id,
+    created_at: r.created_at,
+    status: r.status,
+    garment_id: r.garment_id,
+    garment_name: r.garment_name,
+    garment_slot: r.garment_slot,
+    error: r.error || "",
+  };
+  if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
+  if (r.status === "pending" && r.task_id) {
+    try {
+      const q = await tryonQueryTask(env, r.task_id);
+      if (q.status === "SUCCEEDED" && q.url) {
+        const img = await fetchImageBytes(q.url);
+        const key = await storePhoto(env, img);
+        await sql`UPDATE outfit_tryons SET status = 'done', result_key = ${key}, error = '' WHERE id = ${id}`;
+        out.status = "done";
+        out.photo_url = await cosSignedUrl(env, key);
+      } else if (q.status === "FAILED" || q.status === "CANCELED" || q.status === "UNKNOWN") {
+        await sql`UPDATE outfit_tryons SET status = 'failed', error = ${q.msg || q.status} WHERE id = ${id}`;
+        out.status = "failed";
+        out.error = q.msg || q.status;
+      } else {
+        out.status = "pending";
+        out.task_status = q.status; // PENDING/RUNNING 透传给前端看进度
+      }
+    } catch (e) {
+      // 轮询/转存失败不判死（可能瞬时代网），保持 pending 让前端下一轮重试
+      out.error = String((e && e.message) || "").slice(0, 300);
+      console.error("[tryon-get]", id, out.error);
+    }
+  }
+  return json(out);
+}
+
+async function listTryons(env, url) {
+  const limit = Math.min(Number(url.searchParams.get("limit")) || 30, 50);
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const rows = await sql`SELECT id, created_at, garment_id, garment_name, garment_slot, result_key, status, error
+    FROM outfit_tryons ORDER BY created_at DESC, id DESC LIMIT ${limit}`;
+  const items = await Promise.all(rows.map(async r => {
+    const out = {
+      id: r.id,
+      created_at: r.created_at,
+      status: r.status,
+      garment_id: r.garment_id,
+      garment_name: r.garment_name,
+      garment_slot: r.garment_slot,
+      error: r.error || "",
+    };
+    if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
+    return out;
+  }));
+  return json({ items });
+}
+
+async function personGet(env) {
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const rows = await sql`SELECT v FROM outfit_meta WHERE k = 'person_photo_key'`;
+  if (!rows.length || !rows[0].v) return json({ photo_url: null });
+  return json({ photo_url: await cosSignedUrl(env, rows[0].v) });
+}
+
+/* 换默认身材照。旧图不删：历史试穿行的 person_key 可能还引用它 */
+async function personPut(env, body) {
+  const parsed = parsePhoto(body && body.photo);
+  if (!parsed) return json({ error: "photo 数据URL缺失或格式不对" }, 400);
+  if (parsed.error) return json({ error: parsed.error }, 413);
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+  const key = await storePhoto(env, parsed);
+  await sql`INSERT INTO outfit_meta (k, v) VALUES ('person_photo_key', ${key})
+    ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`;
+  return json({ ok: true, photo_url: await cosSignedUrl(env, key) });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -804,6 +1030,16 @@ export default {
         const id = Number(path.slice(path.lastIndexOf("/") + 1));
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await deleteItem(env, id);
+      }
+      // AI 试穿
+      if (path === "/api/tryons/person" && request.method === "GET") return await personGet(env);
+      if (path === "/api/tryons/person" && request.method === "PUT") return await personPut(env, await request.json());
+      if (path === "/api/tryons" && request.method === "GET") return await listTryons(env, url);
+      if (path === "/api/tryons" && request.method === "POST") return await tryonCreate(env, await request.json());
+      if (path.startsWith("/api/tryons/") && request.method === "GET") {
+        const id = Number(path.slice("/api/tryons/".length));
+        if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
+        return await tryonGet(env, id);
       }
       return json({ error: "not found" }, 404);
     } catch (error) {
