@@ -164,13 +164,20 @@ async function loadWeather(cityName) {
         });
       }
     } catch (e2) {}
+    let hint = dressHint(feels, cur.weather_code);
+    // 温差提示：明天最高温比今天低≥5°提醒加衣，高≥5°提醒减衣
+    if (days.length > 1) {
+      const delta = days[1].max - days[0].max;
+      if (delta <= -5) hint += " · 明天降" + -delta + "°备厚外套";
+      else if (delta >= 5) hint += " · 明天升" + delta + "°可穿薄点";
+    }
     return {
       ok: true,
       weather: {
         icon, text, city,
         temp: Math.round(temp), feels: Math.round(feels),
         humidity: hum, wind: Math.round(wind),
-        hint: dressHint(feels, cur.weather_code),
+        hint,
         days,
       },
     };
