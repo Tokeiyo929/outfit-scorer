@@ -213,11 +213,32 @@
   color: #fff;
 }
 
-.garment-line {
-  display: block;
+/* 换单品浮层 */
+.picker-list {
+  max-height: 480rpx;
+  margin-top: 16rpx;
+}
+.picker-row {
+  display: flex;
+  align-items: center;
+  padding: 14rpx 0;
+  border-bottom: 1rpx solid #efede8;
+}
+.picker-thumb {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 10rpx;
+  flex-shrink: 0;
+}
+.picker-name {
+  font-size: 26rpx;
+  color: #2d2a26;
+  margin-left: 18rpx;
+}
+.picker-meta {
   font-size: 22rpx;
   color: #8a867e;
-  margin-top: 14rpx;
+  margin-left: auto;
 }
 
 .comment-input {

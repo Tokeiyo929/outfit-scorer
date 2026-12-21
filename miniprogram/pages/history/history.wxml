@@ -124,7 +124,11 @@
       <text class="chip {{edit.bottomLike ? 'on like' : 'like'}}" bindtap="toggleEditBottomLike">♥ 裤子</text>
     </view>
 
-    <text wx:if="{{edit.garmentText}}" class="garment-line">单品：{{edit.garmentText}}</text>
+    <view class="chip-row">
+      <text class="chip-title">单品</text>
+      <text class="chip garment" bindtap="openEditGarmentPicker" data-slot="top">上衣 · {{edit.topName || '未关联'}}</text>
+      <text class="chip garment" bindtap="openEditGarmentPicker" data-slot="bottom">裤子 · {{edit.bottomName || '未关联'}}</text>
+    </view>
 
     <textarea class="comment-input" placeholder="说两句（可选）" maxlength="200"
               value="{{edit.comment}}" bindinput="onEditComment" auto-height />
@@ -142,6 +146,32 @@
       <button class="btn-ghost half-btn" bindtap="closeEdit">取消</button>
       <button class="btn-main half-btn" disabled="{{editBusy}}"
               bindtap="saveEdit">{{editBusy ? '保存中…' : '保存'}}</button>
+    </view>
+  </view>
+</view>
+
+<!-- 换单品浮层 -->
+<view wx:if="{{garmentPickerOpen}}" class="mask" bindtap="closeEditGarmentPicker">
+  <view class="sheet card" catchtap="noop">
+    <view class="sheet-title">{{garmentPickerSlot === 'top' ? '换上衣单品' : '换裤子单品'}}</view>
+    <text class="sheet-hint">换后重算这件单品的穿着次数</text>
+
+    <view wx:if="{{garmentBusy}}" class="state"><text class="state-text">加载中…</text></view>
+    <view wx:elif="{{!garmentOptions.length}}" class="state">
+      <text class="state-text">仓库里还没有合适的单品</text>
+    </view>
+    <scroll-view wx:else scroll-y class="picker-list">
+      <view class="picker-row" wx:for="{{garmentOptions}}" wx:key="id"
+            bindtap="pickEditGarment" data-id="{{item.id}}">
+        <image wx:if="{{item.photo_url}}" class="picker-thumb" src="{{item.photo_url}}" mode="aspectFill" />
+        <view wx:else class="picker-thumb" style="background: {{item.hex}};"></view>
+        <text class="picker-name">{{item.name}}</text>
+        <text class="picker-meta">{{item.category}} · 穿{{item.wear_count}}次</text>
+      </view>
+    </scroll-view>
+
+    <view class="btn-row">
+      <button class="btn-ghost half-btn" bindtap="closeEditGarmentPicker">取消</button>
     </view>
   </view>
 </view>

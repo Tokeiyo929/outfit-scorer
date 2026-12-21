@@ -16,6 +16,12 @@ Page({
     // 榜单点击后的单品筛选
     garmentFilter: null,
 
+    // 编辑浮层换单品的选择器
+    garmentPickerOpen: false,
+    garmentPickerSlot: "",
+    garmentOptions: [],
+    garmentBusy: false,
+
     // 编辑浮层
     editOpen: false,
     edit: null, // { id, score, comment, topBad, bottomBad, topLike, bottomLike, photoUrl, topName, bottomName }
@@ -121,6 +127,7 @@ Page({
     const id = e.currentTarget.dataset.id;
     const rec = this.data.records.find((r) => String(r.id) === String(id));
     if (!rec) return;
+    const garments = Array.isArray(rec.garments) ? rec.garments : [];
     this.setData({
       editOpen: true,
       editError: "",
@@ -136,7 +143,10 @@ Page({
         photoUrl: rec.photo_url || "",
         topName: rec.top.name,
         bottomName: rec.bottom.name,
-        garmentText: (Array.isArray(rec.garments) ? rec.garments : [])
+        // 记录当前关联的单品 id，换单品时替换
+        topId: (garments.find((g) => (g.category || "打底") !== "裤子") || {}).id || 0,
+        bottomId: (garments.find((g) => (g.category || "") === "裤子") || {}).id || 0,
+        garmentText: garments
           .map((g) => `${g.category}·${g.name || (g.color && g.color.name) || ""}`)
           .join(" × "),
       },
@@ -144,7 +154,7 @@ Page({
   },
 
   closeEdit() {
-    this.setData({ editOpen: false, edit: null, newPhotoPath: "", editError: "" });
+    this.setData({ editOpen: false, edit: null, newPhotoPath: "", editError: "", garmentPickerOpen: false });
   },
 
   onEditScore(e) {
@@ -185,6 +195,52 @@ Page({
     });
   },
 
+  // ---------------- 编辑浮层换单品 ----------------
+  async openEditGarmentPicker(e) {
+    const slot = e.currentTarget.dataset.slot === "bottom" ? "bottom" : "top";
+    this.setData({ garmentPickerOpen: true, garmentPickerSlot: slot, garmentBusy: true, garmentOptions: [] });
+    try {
+      const resp = await api.listItems(100);
+      // 上衣槽收打底/毛衣/外套，裤子槽只收裤子
+      const cats = slot === "bottom" ? ["裤子"] : ["打底", "毛衣", "外套"];
+      const options = resp.items
+        .filter((it) => cats.includes(it.category || "打底"))
+        .map((it) => ({
+          id: it.id,
+          name: it.name || (it.color && it.color.name) || "未命名",
+          category: it.category || "",
+          hex: (it.color && it.color.hex) || "#808080",
+          photo_url: it.photo_url || "",
+          wear_count: it.wear_count || 0,
+        }));
+      if (this.data.garmentPickerOpen) this.setData({ garmentBusy: false, garmentOptions: options });
+    } catch (err) {
+      if (this.data.garmentPickerOpen) this.setData({ garmentBusy: false });
+    }
+  },
+
+  closeEditGarmentPicker() {
+    this.setData({ garmentPickerOpen: false });
+  },
+
+  pickEditGarment(e) {
+    const id = e.currentTarget.dataset.id;
+    const g = this.data.garmentOptions.find((o) => String(o.id) === String(id));
+    if (!g) return;
+    const isBottom = this.data.garmentPickerSlot === "bottom";
+    const ed = this.data.edit;
+    const topName = isBottom ? ed.topName : g.name;
+    const bottomName = isBottom ? g.name : ed.bottomName;
+    this.setData({
+      garmentPickerOpen: false,
+      "edit.topName": topName,
+      "edit.bottomName": bottomName,
+      "edit.topId": isBottom ? ed.topId : g.id,
+      "edit.bottomId": isBottom ? g.id : ed.bottomId,
+      "edit.garmentText": `上衣·${topName} × 裤子·${bottomName}`,
+    });
+  },
+
   async saveEdit() {
     if (this.data.editBusy || !this.data.edit) return;
     this.setData({ editBusy: true, editError: "" });
@@ -195,7 +251,7 @@ Page({
         photo = await this.work.compressToDataUrl(this.data.newPhotoPath);
       }
       const ed = this.data.edit;
-      await api.updateRecord(ed.id, {
+      const body = {
         score: Math.round(ed.score),
         comment: (ed.comment || "").trim(),
         topBad: ed.topBad,
@@ -203,7 +259,15 @@ Page({
         topLike: ed.topLike,
         bottomLike: ed.bottomLike,
         photo,
-      });
+      };
+      // 两件单品都在时才替换组成（老记录可能没关联单品）
+      if (ed.topId && ed.bottomId) {
+        body.garments = [
+          { id: ed.topId, slot: "top" },
+          { id: ed.bottomId, slot: "bottom" },
+        ];
+      }
+      await api.updateRecord(ed.id, body);
       this.setData({ editBusy: false });
       this.closeEdit();
       this.loadHistory(true);
