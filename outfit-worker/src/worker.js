@@ -427,7 +427,9 @@ async function getStats(env) {
   const totals = await sql`SELECT COUNT(*)::int AS total,
     COALESCE(AVG(score), 0)::float AS avg_score,
     COALESCE(MAX(score), 0)::int AS best,
-    COUNT(*) FILTER (WHERE created_at >= date_trunc('month', now()))::int AS this_month
+    COUNT(*) FILTER (WHERE created_at >= date_trunc('month', now()))::int AS this_month,
+    COUNT(*) FILTER (WHERE top_bad)::int AS bad_top,
+    COUNT(*) FILTER (WHERE bottom_bad)::int AS bad_bottom
     FROM outfits`;
 
   // 连穿天数按北京时间算：返回 YYYY-MM-DD 字符串由前端回数
@@ -496,6 +498,8 @@ async function getStats(env) {
   return json({
     total: Number(t.total || 0),
     this_month: Number(t.this_month || 0),
+    bad_top: Number(t.bad_top || 0),
+    bad_bottom: Number(t.bad_bottom || 0),
     avg_score: Math.round(Number(t.avg_score || 0)),
     best_score: Number(t.best || 0),
     streak,
