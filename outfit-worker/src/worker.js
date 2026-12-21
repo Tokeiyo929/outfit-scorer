@@ -473,6 +473,17 @@ async function getStats(env) {
     ORDER BY avg_score DESC, n DESC
     LIMIT 5`;
 
+  // 雷点单品：被标记雷位的上衣/裤子排行，定位具体踩雷件
+  const badRank = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+    COUNT(*)::int AS bad_n
+    FROM outfits o
+    JOIN outfit_garments og ON og.outfit_id = o.id
+    JOIN garments g ON g.id = og.garment_id
+    WHERE (og.slot = 'top' AND o.top_bad) OR (og.slot = 'bottom' AND o.bottom_bad)
+    GROUP BY g.id
+    ORDER BY bad_n DESC
+    LIMIT 6`;
+
   // 连穿：从今天往回数，今天没打就从昨天起算
   const daySet = new Set(days.map(r => r.d));
   const keyOf = (dt) => {
@@ -507,6 +518,13 @@ async function getStats(env) {
     prior_avg: Math.round(Number(tr.prior || 0)),
     top: top.map(mapBrief),
     idle: idle.map(mapBrief),
+    bad: badRank.map(r => ({
+      id: r.id,
+      name: r.name || r.color_name || "未命名",
+      category: r.category || "",
+      color_hex: r.color_hex || "#808080",
+      bad_n: Number(r.bad_n || 0),
+    })),
     colors: colors.map(r => ({ name: r.name, hex: r.hex || "#808080", n: Number(r.n), avg_score: Math.round(Number(r.avg_score || 0)) })),
   });
 }

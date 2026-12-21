@@ -20,6 +20,24 @@
     <text wx:elif="{{stats.total}}" class="stat-trend">累计 {{stats.total}} 套 · 满 8 次打卡解锁均分趋势</text>
     <text wx:if="{{stats.bad_top || stats.bad_bottom}}" class="stat-trend">⚡ 雷点 {{stats.bad_top + stats.bad_bottom}} 次：上衣 {{stats.bad_top}} · 裤子 {{stats.bad_bottom}}，踩雷位少穿</text>
 
+    <view class="rank-block" wx:if="{{stats.bad.length}}">
+      <text class="rank-title">⚠️ 常被嫌弃</text>
+      <scroll-view scroll-x class="rank-scroll">
+        <view class="rank-row">
+          <view class="rank-chip" wx:for="{{stats.bad}}" wx:key="id"
+                bindtap="filterByGarment"
+                data-id="{{item.id}}" data-name="{{item.name}}"
+                data-category="{{item.category}}" data-hex="{{item.color_hex}}">
+            <view class="rank-dot" style="background: {{item.color_hex}};" />
+            <view class="rank-text">
+              <text class="rank-name">{{item.name}}</text>
+              <text class="rank-meta">被嫌弃{{item.bad_n}}次 ›</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
     <view class="rank-block" wx:if="{{stats.top.length}}">
       <text class="rank-title">🏆 最常穿</text>
       <scroll-view scroll-x class="rank-scroll">
