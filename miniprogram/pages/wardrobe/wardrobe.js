@@ -26,6 +26,8 @@ Page({
     list: [],
     filtered: [],
     catFilter: "全部",
+    sortMode: "worn",
+    sortLabel: "常穿优先",
     busy: false,
     error: "",
 
@@ -103,15 +105,27 @@ Page({
     }
   },
 
-  // 分类筛选：list 全量在内存，纯前端切
+  // 分类筛选 + 排序：list 全量在内存，纯前端切
   applyFilter() {
     const f = this.data.catFilter;
-    const filtered = f === "全部" ? this.data.list : this.data.list.filter((r) => (r.category || "打底") === f);
+    const filtered = f === "全部" ? this.data.list.slice() : this.data.list.filter((r) => (r.category || "打底") === f);
+    // 常穿优先：穿次多在前，同次数新加入的在前；新加入优先：按创建时间新的在前
+    if (this.data.sortMode === "worn") {
+      filtered.sort((a, b) => (b.wear_count || 0) - (a.wear_count || 0) || String(b.created_at).localeCompare(String(a.created_at)));
+    } else {
+      filtered.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+    }
     this.setData({ filtered });
   },
 
   switchCat(e) {
     this.setData({ catFilter: e.currentTarget.dataset.cat || "全部" });
+    this.applyFilter();
+  },
+
+  toggleSort() {
+    const mode = this.data.sortMode === "worn" ? "new" : "worn";
+    this.setData({ sortMode: mode, sortLabel: mode === "worn" ? "常穿优先" : "新加入优先" });
     this.applyFilter();
   },
 

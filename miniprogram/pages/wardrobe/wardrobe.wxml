@@ -18,6 +18,11 @@
             bindtap="switchCat" data-cat="{{item}}">{{item}}</view>
     </scroll-view>
 
+    <!-- 排序切换：常穿优先 / 新加入优先 -->
+    <view class="sort-bar">
+      <text class="sort-btn" bindtap="toggleSort">↕ {{sortLabel}}</text>
+    </view>
+
     <view wx:if="{{!filtered.length}}" class="state">
       <text class="state-text">「{{catFilter}}」分类还没有单品</text>
       <text class="state-hint">点右下角 ＋ 拍照收进来</text>

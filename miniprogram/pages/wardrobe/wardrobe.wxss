@@ -325,6 +325,17 @@
   height: 300px;
 }
 
+/* 排序切换：右对齐小字，点一下换方向 */
+.sort-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8rpx 16rpx;
+}
+.sort-btn {
+  font-size: 22rpx;
+  color: #8a8578;
+}
+
 /* 分类筛选 tab */
 .cat-tabs {
   display: flex;
