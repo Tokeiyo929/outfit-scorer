@@ -54,6 +54,21 @@
         </view>
       </scroll-view>
     </view>
+
+    <view class="rank-block" wx:if="{{stats.colors.length}}">
+      <text class="rank-title">🎨 分数最高的颜色</text>
+      <scroll-view scroll-x class="rank-scroll">
+        <view class="rank-row">
+          <view class="rank-chip" wx:for="{{stats.colors}}" wx:key="name">
+            <view class="rank-dot" style="background: {{item.hex}};" />
+            <view class="rank-text">
+              <text class="rank-name">{{item.name}}</text>
+              <text class="rank-meta">均{{item.avg_score}}分 · 穿{{item.n}}次</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
   </view>
   <view wx:elif="{{statsError}}" class="state"><text class="state-err">{{statsError}}</text></view>
 

@@ -459,6 +459,18 @@ async function getStats(env) {
     ORDER BY COUNT(og.outfit_id) ASC, g.created_at ASC
     LIMIT 6`;
 
+  // 颜色榜：哪种颜色穿出的均分最高（至少参与 2 次才算，避免孤例）
+  const colors = await sql`SELECT g.color_name AS name, MAX(g.color_hex) AS hex,
+    COUNT(*)::int AS n, COALESCE(AVG(o.score), 0)::float AS avg_score
+    FROM outfit_garments og
+    JOIN garments g ON g.id = og.garment_id
+    JOIN outfits o ON o.id = og.outfit_id
+    WHERE g.color_name <> ''
+    GROUP BY g.color_name
+    HAVING COUNT(*) >= 2
+    ORDER BY avg_score DESC, n DESC
+    LIMIT 5`;
+
   // 连穿：从今天往回数，今天没打就从昨天起算
   const daySet = new Set(days.map(r => r.d));
   const keyOf = (dt) => {
@@ -491,6 +503,7 @@ async function getStats(env) {
     prior_avg: Math.round(Number(tr.prior || 0)),
     top: top.map(mapBrief),
     idle: idle.map(mapBrief),
+    colors: colors.map(r => ({ name: r.name, hex: r.hex || "#808080", n: Number(r.n), avg_score: Math.round(Number(r.avg_score || 0)) })),
   });
 }
 
