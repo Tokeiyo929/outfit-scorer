@@ -6,7 +6,7 @@
       <text class="weather-icon">{{weather.icon}}</text>
       <text class="weather-temp">{{weather.temp}}°</text>
       <view class="weather-meta">
-        <text class="weather-text">{{weather.text}}{{weather.city ? ' · ' + weather.city : ''}}</text>
+        <text class="weather-text" bindtap="resetCity">{{weather.text}}{{weather.city ? ' · ' + weather.city : ''}}{{usingSavedCity ? ' 🔄' : ''}}</text>
         <text class="weather-sub">体感 {{weather.feels}}° · 湿度 {{weather.humidity}}% · 风 {{weather.wind}}km/h</text>
       </view>
     </view>

@@ -33,6 +33,7 @@ Page({
     weatherBusy: false,
     weatherError: "",
     manualCity: "",
+    usingSavedCity: undefined, // 本次天气用的是记忆的城市时显示 🔄
 
     // 照片
     croppedPath: "",
@@ -151,13 +152,30 @@ Page({
   // ---------------- 天气 ----------------
   async loadWeather(cityName) {
     if (this.data.weatherBusy) return;
+    // 没指定城市就先用上次手动查过的（存过就不用每次定位）
+    let usingSaved = false;
+    if (!cityName) {
+      const saved = wx.getStorageSync("weather_city");
+      if (saved) {
+        cityName = saved;
+        usingSaved = true;
+      }
+    }
     this.setData({ weatherBusy: true, weatherError: "" });
     const r = await weather.loadWeather(cityName);
     if (r.ok) {
-      this.setData({ weatherBusy: false, weather: r.weather });
+      if (cityName) wx.setStorageSync("weather_city", cityName); // 手动查过的城市记下来
+      this.setData({ weatherBusy: false, weather: r.weather, usingSavedCity: usingSaved || undefined });
     } else {
-      this.setData({ weatherBusy: false, weatherError: r.error });
+      this.setData({ weatherBusy: false, weatherError: r.error, usingSavedCity: undefined });
     }
+  },
+
+  // 点城市名：清掉记忆的城市，重新定位
+  resetCity() {
+    wx.removeStorageSync("weather_city");
+    this.setData({ usingSavedCity: undefined });
+    this.loadWeather();
   },
 
   onManualCityInput(e) {
