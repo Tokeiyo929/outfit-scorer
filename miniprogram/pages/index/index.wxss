@@ -548,3 +548,12 @@
   padding: 12rpx 18rpx;
   margin-top: 6rpx;
 }
+
+/* 推荐卡重复提醒 */
+.reco-worn {
+  font-size: 22rpx;
+  color: #b07b3a;
+  background: #f7efe2;
+  border-radius: 10rpx;
+  padding: 6rpx 14rpx;
+}

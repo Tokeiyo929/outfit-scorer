@@ -234,6 +234,7 @@
           </view>
         </view>
         <view class="reco-meta">
+          <text wx:if="{{item.lastWornDays !== null && item.lastWornDays <= 14}}" class="reco-worn">🔁 {{item.lastWornDays === 0 ? '今天' : item.lastWornDays + '天前'}}穿过</text>
           <text wx:if="{{item.harmony}}" class="reco-tag" style="background: {{item.harmony.color}};">{{item.harmony.type}}</text>
           <text class="reco-reason" wx:for="{{item.reasons}}" wx:for-item="r" wx:key="*this">{{r}}</text>
         </view>

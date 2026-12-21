@@ -34,8 +34,8 @@ function jitter(seed) {
   return (x - Math.floor(x)) * 10;
 }
 
-// 历史信号：把最近记录按组合聚合（top_id_bottom_id → 均分/是否标过雷）
-// 穿过且被标雷、或均分低的组合少推，穿得开心的组合优先
+// 历史信号：把最近记录按组合聚合（top_id_bottom_id → 均分/是否标过雷/最近穿过）
+// 穿过且被标雷、或均分低的组合少推，穿得开心的组合优先；刚穿过的给重复提醒
 function historyMap(history) {
   const map = new Map();
   for (const r of history || []) {
@@ -44,13 +44,22 @@ function historyMap(history) {
     const bottom = r.garments.find((g) => (g.category || "") === "裤子");
     if (!top || !bottom) continue;
     const key = `${top.id}_${bottom.id}`;
-    const cur = map.get(key) || { n: 0, sum: 0, bad: false };
+    const cur = map.get(key) || { n: 0, sum: 0, bad: false, lastAt: "" };
     cur.n += 1;
     cur.sum += Number(r.score) || 0;
     cur.bad = cur.bad || !!r.top_bad || !!r.bottom_bad;
+    if (r.created_at > cur.lastAt) cur.lastAt = r.created_at;
     map.set(key, cur);
   }
   return map;
+}
+
+// 距上次穿的整天数；没穿过返回 null
+function daysSince(lastAt) {
+  if (!lastAt) return null;
+  const t = new Date(lastAt).getTime();
+  if (isNaN(t)) return null;
+  return Math.max(0, Math.floor((Date.now() - t) / 86400000));
 }
 
 function historyPenalty(h) {
@@ -99,6 +108,7 @@ function recommend(items, feels, round, history) {
     for (const b of bottoms) {
       const res = t.hsl && b.hsl ? cm.pairHarmony(t.hsl, b.hsl) : null;
       const hp = historyPenalty(hist.get(`${t.id}_${b.id}`));
+      const lastWornDays = daysSince(hist.get(`${t.id}_${b.id}`) && hist.get(`${t.id}_${b.id}`).lastAt);
       const score = (res ? HARMONY_BONUS[res.type] : 8)
         + (t.like_level + b.like_level) * 4
         + wearBonus(t.wear_count) + wearBonus(b.wear_count)
@@ -114,6 +124,8 @@ function recommend(items, feels, round, history) {
       };
       pair.reasons = reasonOf(pair, feels);
       if (hp.why) pair.reasons.push(hp.why);
+      if (lastWornDays !== null && lastWornDays <= 14) pair.reasons.push(`${lastWornDays}天前刚穿过`);
+      pair.lastWornDays = lastWornDays;
       pairs.push(pair);
     }
   }
