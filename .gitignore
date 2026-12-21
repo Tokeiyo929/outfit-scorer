@@ -3,3 +3,4 @@ node_modules/
 .dev.vars
 ci/profiles/*.key
 ci/output/
+.zcode/

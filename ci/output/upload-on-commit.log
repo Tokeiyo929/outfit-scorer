@@ -5563,3 +5563,1197 @@ UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":149700}],"pluginInfo"
 UPLOAD_SUCCESS
 
 [2026-12-21 13:53:50] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 13:56:57] upload start (commit b9383e0)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797832619232 robot=1 commit=b9383e0
+node : [summer-compiler] forkProcess [2026-12-21 13:56:59.310]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 13:56:59.310]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 13:57:00.217]
+[summer-compiler] forkProcess start [2026-12-21 13:57:00.217]
+[summer-compiler] forkProcess done [2026-12-21 13:57:01.015]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 2704ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.38431333061215221797832623872","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  116327
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797832619232&desc=outfit-scorer%20auto%20upload%20b9383e0&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.38431333061215221797832623872","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":150505}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 13:57:06] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 13:58:20] upload start (commit 61d5109)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797832702000 robot=1 commit=61d5109
+node : [summer-compiler] forkProcess [2026-12-21 13:58:22.070]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 13:58:22.070]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 13:58:23.041]
+[summer-compiler] forkProcess start [2026-12-21 13:58:23.041]
+[summer-compiler] forkProcess done [2026-12-21 13:58:23.810]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 2576ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.91134538453581381797832706502","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  117129
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797832702000&desc=outfit-scorer%20auto%20upload%2061d5109&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.91134538453581381797832706502","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":151809}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 13:58:28] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 13:59:51] upload start (commit 78b323f)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797832792985 robot=1 commit=78b323f
+node : [summer-compiler] forkProcess [2026-12-21 13:59:53.048]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 13:59:53.048]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 13:59:53.893]
+[summer-compiler] forkProcess start [2026-12-21 13:59:53.893]
+[summer-compiler] forkProcess done [2026-12-21 13:59:54.672]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 2536ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.62845453781999051797832797339","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  117215
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797832792985&desc=outfit-scorer%20auto%20upload%2078b323f&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.62845453781999051797832797339","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":152103}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 13:59:59] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 14:02:08] upload start (commit a87fa61)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797832929757 robot=1 commit=a87fa61
+node : [summer-compiler] forkProcess [2026-12-21 14:02:09.828]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 14:02:09.828]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 14:02:10.897]
+[summer-compiler] forkProcess start [2026-12-21 14:02:10.897]
+[summer-compiler] forkProcess done [2026-12-21 14:02:11.675]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 2624ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.94997640457186881797832934438","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  118308
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797832929757&desc=outfit-scorer%20auto%20upload%20a87fa61&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.94997640457186881797832934438","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":153425}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 14:02:16] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 14:07:49] upload start (commit ce2f79a)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797833272124 robot=1 commit=ce2f79a
+node : [summer-compiler] forkProcess [2026-12-21 14:07:52.211]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 14:07:52.211]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 14:07:53.146]
+[summer-compiler] forkProcess start [2026-12-21 14:07:53.146]
+[summer-compiler] forkProcess done [2026-12-21 14:07:54.287]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 3683ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.60757040882216221797833278203","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  118613
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797833272124&desc=outfit-scorer%20auto%20upload%20ce2f79a&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.60757040882216221797833278203","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":154925}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 14:08:00] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 14:09:39] upload start (commit 0274144)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797833381662 robot=1 commit=0274144
+node : [summer-compiler] forkProcess [2026-12-21 14:09:41.783]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 14:09:41.783]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 14:09:42.813]
+[summer-compiler] forkProcess start [2026-12-21 14:09:42.813]
+[summer-compiler] forkProcess done [2026-12-21 14:09:43.944]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 3675ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.54041308055221321797833387861","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  119693
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797833381662&desc=outfit-scorer%20auto%20upload%200274144&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.54041308055221321797833387861","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":156095}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 14:09:50] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 14:11:39] upload start (commit ca4880a)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797833501303 robot=1 commit=ca4880a
+node : [summer-compiler] forkProcess [2026-12-21 14:11:41.389]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 14:11:41.389]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 14:11:42.385]
+[summer-compiler] forkProcess start [2026-12-21 14:11:42.385]
+[summer-compiler] forkProcess done [2026-12-21 14:11:43.360]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 3353ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.43861700900680091797833506923","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  120268
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797833501303&desc=outfit-scorer%20auto%20upload%20ca4880a&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.43861700900680091797833506923","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":157169}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 14:11:49] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 14:45:03] upload start (commit 2b56797)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797835505879 robot=1 commit=2b56797
+node : [summer-compiler] forkProcess [2026-12-21 14:45:05.959]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 14:45:05.959]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 14:45:07.175]
+[summer-compiler] forkProcess start [2026-12-21 14:45:07.176]
+[summer-compiler] forkProcess done [2026-12-21 14:45:08.060]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000030","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000037","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000038","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000039","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000040","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000041","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000030","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000046","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000036","message":"utils/analyzer.js","status":"done"}
+{"id":"50000032","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000038","message":"utils/api.js","status":"done"}
+{"id":"50000034","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000040","message":"utils/colormath.js","status":"done"}
+{"id":"50000042","message":"utils/img.js","status":"done"}
+{"id":"50000044","message":"utils/recommend.js","status":"done"}
+{"id":"50000033","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000046","message":"utils/weather.js","status":"done"}
+{"id":"50000035","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000037","message":"utils/analyzer.js","status":"done"}
+{"id":"50000047","message":"utils/weather.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000031","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000039","message":"utils/api.js","status":"done"}
+{"id":"50000041","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/img.js","status":"done"}
+{"id":"50000045","message":"utils/recommend.js","status":"done"}
+child process stdout: getCodeFiles: count: 20, cost: 3329ms.
+
+{"id":"50000048","message":"Append babel helper files","status":"doing"}
+{"id":"50000048","message":"","status":"done"}
+{"id":"50000049","message":"Seal code package","status":"doing"}
+{"id":"50000049","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.25122638617306751797835511620","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  120297
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797835505879&desc=outfit-scorer%20auto%20upload%202b56797&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.25122638617306751797835511620","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":157196}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 14:45:14] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 15:11:44] upload start (commit a208fe7)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797837108229 robot=1 commit=a208fe7
+node : [summer-compiler] forkProcess [2026-12-21 15:11:48.338]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 15:11:48.338]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 15:11:49.348]
+[summer-compiler] forkProcess start [2026-12-21 15:11:49.348]
+[summer-compiler] forkProcess done [2026-12-21 15:11:50.394]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000030","message":"Compiling pages/tryon/tryon.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/tryon/tryon.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/tryon/tryon.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/tryon/tryon.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/tryon/tryon.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/tryon/tryon.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000037","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000038","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000039","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000040","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000041","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000030","message":"pages/tryon/tryon.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000046","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000036","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000048","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000049","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000032","message":"pages/tryon/tryon.wxml","status":"done"}
+{"id":"50000050","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000051","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000034","message":"pages/tryon/tryon.wxss","status":"done"}
+{"id":"50000052","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000053","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000042","message":"utils/analyzer.js","status":"done"}
+{"id":"50000038","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000044","message":"utils/api.js","status":"done"}
+{"id":"50000033","message":"pages/tryon/tryon.wxml","status":"done"}
+{"id":"50000040","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000046","message":"utils/colormath.js","status":"done"}
+{"id":"50000035","message":"pages/tryon/tryon.wxss","status":"done"}
+{"id":"50000048","message":"utils/img.js","status":"done"}
+{"id":"50000050","message":"utils/recommend.js","status":"done"}
+{"id":"50000039","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000052","message":"utils/weather.js","status":"done"}
+{"id":"50000041","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000051","message":"utils/recommend.js","status":"done"}
+{"id":"50000031","message":"pages/tryon/tryon.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000053","message":"utils/weather.js","status":"done"}
+{"id":"50000037","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000045","message":"utils/api.js","status":"done"}
+{"id":"50000047","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/analyzer.js","status":"done"}
+{"id":"50000049","message":"utils/img.js","status":"done"}
+child process stdout: getCodeFiles: count: 23, cost: 4139ms.
+
+{"id":"50000054","message":"Append babel helper files","status":"doing"}
+{"id":"50000054","message":"","status":"done"}
+{"id":"50000055","message":"Seal code package","status":"doing"}
+{"id":"50000055","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.92462365036460371797837114737","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  131312
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797837108229&desc=outfit-scorer%20auto%20upload%20a208fe7&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.92462365036460371797837114737","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":173530}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 15:11:57] UPLOAD_SUCCESS (exit 0)
+[2026-12-21 15:53:10] upload start (commit 7e933bb)
+UPLOAD_START appid=wxd40973d90aa34b31 version=1.0.1797839593498 robot=1 commit=7e933bb
+node : [summer-compiler] forkProcess [2026-12-21 15:53:13.580]
+At D:\GitHub\outfit-scorer\ci\upload-on-commit.ps1:14 char:10
++   $out = node ci\upload-miniprogram.js --private-key-path $key 2>&1 | ...
++          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([summer-compile...1 15:53:13.580]:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+serialize mini-weixin
+[summer-compiler] forkProcess serialize [2026-12-21 15:53:14.610]
+[summer-compiler] forkProcess start [2026-12-21 15:53:14.610]
+[summer-compiler] forkProcess done [2026-12-21 15:53:15.602]
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"50000003","message":"Compile miniprogram","status":"doing"}
+{"id":"50000004","message":"Compile jSON files","status":"doing"}
+{"id":"50000004","message":"","status":"done"}
+{"id":"50000008","message":"Compiling app.js","status":"doing"}
+{"id":"50000009","message":"Compiling app.js","status":"doing"}
+{"id":"50000010","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000011","message":"Compiling app.wxss","status":"doing"}
+{"id":"50000012","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000013","message":"Compiling pages/history/history.js","status":"doing"}
+{"id":"50000014","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000015","message":"Compiling pages/history/history.wxml","status":"doing"}
+{"id":"50000016","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000017","message":"Compiling pages/history/history.wxss","status":"doing"}
+{"id":"50000018","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000019","message":"Compiling pages/index/index.js","status":"doing"}
+{"id":"50000020","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000021","message":"Compiling pages/index/index.wxml","status":"doing"}
+{"id":"50000022","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000023","message":"Compiling pages/index/index.wxss","status":"doing"}
+{"id":"50000024","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000025","message":"Compiling pages/inspire/inspire.js","status":"doing"}
+{"id":"50000026","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000027","message":"Compiling pages/inspire/inspire.wxml","status":"doing"}
+{"id":"50000008","message":"app.js","status":"done"}
+{"id":"50000012","message":"pages/history/history.js","status":"done"}
+{"id":"50000018","message":"pages/index/index.js","status":"done"}
+{"id":"50000024","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000010","message":"app.wxss","status":"done"}
+{"id":"50000014","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000016","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000020","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000022","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000026","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000011","message":"app.wxss","status":"done"}
+{"id":"50000015","message":"pages/history/history.wxml","status":"done"}
+{"id":"50000017","message":"pages/history/history.wxss","status":"done"}
+{"id":"50000021","message":"pages/index/index.wxml","status":"done"}
+{"id":"50000023","message":"pages/index/index.wxss","status":"done"}
+{"id":"50000027","message":"pages/inspire/inspire.wxml","status":"done"}
+{"id":"50000028","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000029","message":"Compiling pages/inspire/inspire.wxss","status":"doing"}
+{"id":"50000028","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000029","message":"pages/inspire/inspire.wxss","status":"done"}
+{"id":"50000030","message":"Compiling pages/tryon/tryon.js","status":"doing"}
+{"id":"50000031","message":"Compiling pages/tryon/tryon.js","status":"doing"}
+{"id":"50000032","message":"Compiling pages/tryon/tryon.wxml","status":"doing"}
+{"id":"50000033","message":"Compiling pages/tryon/tryon.wxml","status":"doing"}
+{"id":"50000034","message":"Compiling pages/tryon/tryon.wxss","status":"doing"}
+{"id":"50000035","message":"Compiling pages/tryon/tryon.wxss","status":"doing"}
+{"id":"50000036","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000037","message":"Compiling pages/wardrobe/wardrobe.js","status":"doing"}
+{"id":"50000038","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000039","message":"Compiling pages/wardrobe/wardrobe.wxml","status":"doing"}
+{"id":"50000040","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000041","message":"Compiling pages/wardrobe/wardrobe.wxss","status":"doing"}
+{"id":"50000030","message":"pages/tryon/tryon.js","status":"done"}
+{"id":"50000042","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000043","message":"Compiling utils/analyzer.js","status":"doing"}
+{"id":"50000044","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000045","message":"Compiling utils/api.js","status":"doing"}
+{"id":"50000046","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000047","message":"Compiling utils/colormath.js","status":"doing"}
+{"id":"50000036","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000048","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000049","message":"Compiling utils/img.js","status":"doing"}
+{"id":"50000032","message":"pages/tryon/tryon.wxml","status":"done"}
+{"id":"50000050","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000051","message":"Compiling utils/recommend.js","status":"doing"}
+{"id":"50000034","message":"pages/tryon/tryon.wxss","status":"done"}
+{"id":"50000052","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000053","message":"Compiling utils/weather.js","status":"doing"}
+{"id":"50000042","message":"utils/analyzer.js","status":"done"}
+{"id":"50000038","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000044","message":"utils/api.js","status":"done"}
+{"id":"50000033","message":"pages/tryon/tryon.wxml","status":"done"}
+{"id":"50000040","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000046","message":"utils/colormath.js","status":"done"}
+{"id":"50000035","message":"pages/tryon/tryon.wxss","status":"done"}
+{"id":"50000048","message":"utils/img.js","status":"done"}
+{"id":"50000050","message":"utils/recommend.js","status":"done"}
+{"id":"50000039","message":"pages/wardrobe/wardrobe.wxml","status":"done"}
+{"id":"50000052","message":"utils/weather.js","status":"done"}
+{"id":"50000041","message":"pages/wardrobe/wardrobe.wxss","status":"done"}
+{"id":"50000009","message":"app.js","status":"done"}
+{"id":"50000025","message":"pages/inspire/inspire.js","status":"done"}
+{"id":"50000051","message":"utils/recommend.js","status":"done"}
+{"id":"50000031","message":"pages/tryon/tryon.js","status":"done"}
+{"id":"50000013","message":"pages/history/history.js","status":"done"}
+{"id":"50000053","message":"utils/weather.js","status":"done"}
+{"id":"50000037","message":"pages/wardrobe/wardrobe.js","status":"done"}
+{"id":"50000019","message":"pages/index/index.js","status":"done"}
+{"id":"50000045","message":"utils/api.js","status":"done"}
+{"id":"50000047","message":"utils/colormath.js","status":"done"}
+{"id":"50000043","message":"utils/analyzer.js","status":"done"}
+{"id":"50000049","message":"utils/img.js","status":"done"}
+child process stdout: getCodeFiles: count: 23, cost: 3783ms.
+
+{"id":"50000054","message":"Append babel helper files","status":"doing"}
+{"id":"50000054","message":"","status":"done"}
+{"id":"50000055","message":"Seal code package","status":"doing"}
+{"id":"50000055","message":"","status":"done"}
+{"id":"50000003","message":"","status":"done"}
+{"id":"initUnusedFiles","message":"analyzing codes...","status":"doing"}
+{"id":"initUnusedFiles","message":"analyzing codes success","status":"done"}
+{"id":"111","message":"Pack resource file finish","status":"done"}
+{"id":"0.7903012393628631797839599618","message":"upload","status":"doing"}
+[info] useCOS parameter:  undefined
+[info] upload zip buffer size:  130743
+[info] request url: https://servicewechat.com/wxa/ci/upload?codeprotect=0&type=miniProgram&appid=wxd40973d90aa34b31&version=1.0.1797839593498&desc=outfit-scorer%20auto%20upload%207e933bb&robot=1&debugLaunchInfo=%7B%22scene%22%3A1011%7D
+{"id":"0.7903012393628631797839599618","message":"upload","status":"done"}
+UPLOAD_RESULT {"subPackageInfo":[{"name":"__FULL__","size":172682}],"pluginInfo":[]}
+UPLOAD_SUCCESS
+
+[2026-12-21 15:53:22] UPLOAD_SUCCESS (exit 0)
