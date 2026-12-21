@@ -22,6 +22,20 @@ function harmonyOf(top, bottom) {
   return res ? { ...res, color: HARMONY_COLORS[res.type] || "#8a867e" } : null;
 }
 
+// 单品雷点计数：历史记录里被标雷的上衣/裤子按 id 累计，供推荐降权
+function garmentBadCounts(records) {
+  const m = {};
+  for (const r of records || []) {
+    if (!r || (!r.top_bad && !r.bottom_bad)) continue;
+    for (const g of Array.isArray(r.garments) ? r.garments : []) {
+      if (!g || !g.id) continue;
+      const isTop = (g.category || "") !== "裤子";
+      if ((isTop && r.top_bad) || (!isTop && r.bottom_bad)) m[g.id] = (m[g.id] || 0) + 1;
+    }
+  }
+  return m;
+}
+
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
 Page({
@@ -596,7 +610,7 @@ Page({
     const feels = this.data.weather && typeof this.data.weather.feels === "number" ? this.data.weather.feels : null;
     this.setData({
       recoBusy: false,
-      recoList: reco.recommend(this.recoItems, feels, this.data.recoRound, this.pairRecords),
+      recoList: reco.recommend(this.recoItems, feels, this.data.recoRound, this.pairRecords, garmentBadCounts(this.pairRecords)),
     });
   },
 
