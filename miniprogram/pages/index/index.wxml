@@ -10,7 +10,7 @@
         <text class="weather-sub">体感 {{weather.feels}}° · 湿度 {{weather.humidity}}% · 风 {{weather.wind}}km/h</text>
       </view>
     </view>
-    <text wx:if="{{weather}}" class="weather-hint">👕 {{weather.hint}}</text>
+    <text wx:if="{{weather}}" class="weather-hint">👕 {{weather.hint}}<text class="hint-go" catchtap="openReco">挑搭配 ›</text></text>
     <view wx:if="{{weatherBusy}}" class="weather-busy">
       <text>获取天气中…</text>
     </view>
