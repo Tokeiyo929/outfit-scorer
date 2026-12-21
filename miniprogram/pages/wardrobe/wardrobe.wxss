@@ -336,6 +336,63 @@
   color: #8a8578;
 }
 
+/* 编辑浮层穿着数据 */
+.g-stats {
+  margin-top: 18rpx;
+  background: #f7f5f0;
+  border-radius: 16rpx;
+  padding: 18rpx 20rpx;
+}
+.gs-row {
+  display: flex;
+  gap: 18rpx;
+  flex-wrap: wrap;
+}
+.gs-item {
+  font-size: 24rpx;
+  color: #514d45;
+  font-weight: 600;
+}
+.gs-best {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  color: #b07b3a;
+}
+.gs-mates {
+  margin-top: 12rpx;
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-wrap: wrap;
+}
+.gs-label {
+  font-size: 22rpx;
+  color: #8a867e;
+}
+.gs-mate {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  background: #fff;
+  border-radius: 999rpx;
+  padding: 6rpx 16rpx;
+  font-size: 22rpx;
+  color: #2b2a28;
+}
+.gs-dot {
+  width: 22rpx;
+  height: 22rpx;
+  border-radius: 6rpx;
+}
+.gs-n {
+  color: #b3afa7;
+  font-size: 20rpx;
+}
+.gs-empty {
+  font-size: 22rpx;
+  color: #b3afa7;
+}
+
 /* 分类筛选 tab */
 .cat-tabs {
   display: flex;

@@ -28,6 +28,10 @@ Page({
     catFilter: "全部",
     sortMode: "worn",
     sortLabel: "常穿优先",
+
+    // 编辑浮层顶部的穿着数据统计
+    gStats: null,
+    gStatsBusy: false,
     busy: false,
     error: "",
 
@@ -290,6 +294,8 @@ Page({
       editError: "",
       newPhotoPath: "",
       editPickPos: null,
+      gStats: null,
+      gStatsBusy: true,
       edit: {
         id: rec.id,
         photoUrl: rec.photo_url || "",
@@ -301,6 +307,8 @@ Page({
         note: rec.note || "",
       },
     });
+    // 顺手拉这件单品的穿着数据（不阻塞编辑）
+    this.loadGarmentStats(rec.id);
     // 预备当前照片的取色采样（网络图失败则点照取色不可用）
     this.editPd = null;
     this.editNatural = null;
@@ -314,9 +322,46 @@ Page({
   },
 
   closeEdit() {
-    this.setData({ editOpen: false, edit: null, newPhotoPath: "", editPickPos: null, editError: "" });
+    this.setData({ editOpen: false, edit: null, newPhotoPath: "", editPickPos: null, editError: "", gStats: null, gStatsBusy: false });
     this.editPd = null;
     this.editNatural = null;
+  },
+
+  // 这件单品的穿着数据：次数/均分/最近穿/最高分一套/常搭的另一半
+  async loadGarmentStats(gid) {
+    try {
+      const resp = await api.listRecords(100, gid);
+      const recs = (resp && resp.records) || [];
+      if (!recs.length) { this.setData({ gStats: null, gStatsBusy: false }); return; }
+      let sum = 0, lastAt = "", best = null;
+      const partner = new Map();
+      for (const r of recs) {
+        const sc = Number(r.score) || 0;
+        sum += sc;
+        if (!best || sc > Number(best.score)) best = { score: Math.round(sc), date: (r.created_at || "").slice(0, 10) };
+        if (r.created_at > lastAt) lastAt = r.created_at;
+        for (const g of Array.isArray(r.garments) ? r.garments : []) {
+          if (String(g.id) === String(gid)) continue;
+          const cur = partner.get(String(g.id)) || { id: g.id, name: g.name || (g.color && g.color.name) || "未命名", hex: (g.color && g.color.hex) || "#d8d5cd", n: 0 };
+          cur.n += 1;
+          partner.set(String(g.id), cur);
+        }
+      }
+      const t = lastAt ? new Date(lastAt).getTime() : NaN;
+      const days = isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000));
+      this.setData({
+        gStats: {
+          n: recs.length,
+          avg: Math.round(sum / recs.length),
+          last: days === null ? "" : days === 0 ? "今天" : days + " 天前",
+          best,
+          mates: Array.from(partner.values()).sort((a, b) => b.n - a.n).slice(0, 3),
+        },
+        gStatsBusy: false,
+      });
+    } catch (err) {
+      this.setData({ gStats: null, gStatsBusy: false });
+    }
   },
 
   // 点照取色（编辑浮层）

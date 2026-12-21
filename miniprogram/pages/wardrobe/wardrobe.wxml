@@ -116,6 +116,24 @@
   <view class="sheet card" catchtap="noop">
     <view class="sheet-title">编辑衣服</view>
 
+    <view wx:if="{{gStats}}" class="g-stats">
+      <view class="gs-row">
+        <text class="gs-item">穿过 {{gStats.n}} 次</text>
+        <text class="gs-item">均分 {{gStats.avg}}</text>
+        <text class="gs-item" wx:if="{{gStats.last}}">最近 {{gStats.last}}</text>
+      </view>
+      <view class="gs-best" wx:if="{{gStats.best}}">🏆 最高 {{gStats.best.score}} 分（{{gStats.best.date}}）</view>
+      <view class="gs-mates" wx:if="{{gStats.mates.length}}">
+        <text class="gs-label">常搭</text>
+        <view class="gs-mate" wx:for="{{gStats.mates}}" wx:key="id">
+          <view class="gs-dot" style="background: {{item.hex}};"></view>
+          <text>{{item.name}}</text>
+          <text class="gs-n">{{item.n}}次</text>
+        </view>
+      </view>
+    </view>
+    <view wx:elif="{{!gStatsBusy}}" class="g-stats gs-empty"><text>还没穿过，等你第一套</text></view>
+
     <view class="pick-box edit" id="editPickBox"
           bindtouchstart="editPickTouchStart" bindtouchend="editPickTouchEnd">
       <image class="pick-img" src="{{newPhotoPath || edit.photoUrl}}" mode="aspectFit" />
