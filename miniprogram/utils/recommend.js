@@ -147,7 +147,7 @@ function recommend(items, feels, round, history) {
         if (res) { type = res.type; sc += HARMONY_BONUS[res.type]; }
       }
       sc += jitter(round * 104729 + sh.id * 13);
-      if (sc > bestScore) { bestScore = sc; best = { label: sh.label, hex: sh.hex, photo_url: sh.photo_url, type }; }
+      if (sc > bestScore) { bestScore = sc; best = { id: sh.id, label: sh.label, hex: sh.hex, photo_url: sh.photo_url, type }; }
     }
     if (best) pair.shoes = best;
   }
@@ -164,7 +164,7 @@ function recommend(items, feels, round, history) {
         if (res) { type = res.type; sc += HARMONY_BONUS[res.type]; }
       }
       sc += jitter(round * 15485863 + co.id * 17);
-      if (sc > bestScore) { bestScore = sc; best = { label: co.label, hex: co.hex, photo_url: co.photo_url, type }; }
+      if (sc > bestScore) { bestScore = sc; best = { id: co.id, label: co.label, hex: co.hex, photo_url: co.photo_url, type }; }
     }
     if (best) pair.coat = best;
   }

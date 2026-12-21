@@ -261,15 +261,19 @@
           <text wx:if="{{item.harmony}}" class="reco-tag" style="background: {{item.harmony.color}};">{{item.harmony.type}}</text>
           <text class="reco-reason" wx:for="{{item.reasons}}" wx:for-item="r" wx:key="*this">{{r}}</text>
         </view>
-        <view wx:if="{{item.shoes}}" class="reco-shoes">
+        <view wx:if="{{item.shoes}}" class="reco-shoes" catchtap="goSuggestion"
+              data-id="{{item.shoes.id}}" data-name="{{item.shoes.label}}"
+              data-category="鞋子" data-hex="{{item.shoes.hex}}">
           <image wx:if="{{item.shoes.photo_url}}" class="reco-shoes-thumb" src="{{item.shoes.photo_url}}" mode="aspectFill" />
           <view wx:else class="reco-shoes-thumb" style="background: {{item.shoes.hex}};"></view>
-          <text class="reco-shoes-text">👟 配 {{item.shoes.label}}{{item.shoes.type ? '（' + item.shoes.type + '）' : ''}}</text>
+          <text class="reco-shoes-text">👟 配 {{item.shoes.label}}{{item.shoes.type ? '（' + item.shoes.type + '）' : ''}} ›</text>
         </view>
-        <view wx:if="{{item.coat}}" class="reco-shoes">
+        <view wx:if="{{item.coat}}" class="reco-shoes" catchtap="goSuggestion"
+              data-id="{{item.coat.id}}" data-name="{{item.coat.label}}"
+              data-category="外套" data-hex="{{item.coat.hex}}">
           <image wx:if="{{item.coat.photo_url}}" class="reco-shoes-thumb" src="{{item.coat.photo_url}}" mode="aspectFill" />
           <view wx:else class="reco-shoes-thumb" style="background: {{item.coat.hex}};"></view>
-          <text class="reco-shoes-text">🧥 加 {{item.coat.label}}{{item.coat.type ? '（' + item.coat.type + '）' : ''}}</text>
+          <text class="reco-shoes-text">🧥 加 {{item.coat.label}}{{item.coat.type ? '（' + item.coat.type + '）' : ''}} ›</text>
         </view>
         <button class="btn-main reco-use" bindtap="useReco" data-key="{{item.key}}">采用这套</button>
       </view>

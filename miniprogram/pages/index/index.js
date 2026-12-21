@@ -629,6 +629,14 @@ Page({
     wx.showToast({ title: "已采用，按推荐拍照吧", icon: "none" });
   },
 
+  // 点建议行（鞋/外套）→ 跳历史页看该单品的穿搭
+  goSuggestion(e) {
+    const { id, name, category, hex } = e.currentTarget.dataset;
+    if (!id) return;
+    wx.setStorageSync("historyGarmentFilter", { id, name, category, hex });
+    wx.switchTab({ url: "/pages/history/history" });
+  },
+
   toggleTopBad() { this.setData({ topBad: !this.data.topBad, topLike: false }); },
   toggleBottomBad() { this.setData({ bottomBad: !this.data.bottomBad, bottomLike: false }); },
   // 雷点/喜欢互斥：标喜先清雷，标雷先清喜
