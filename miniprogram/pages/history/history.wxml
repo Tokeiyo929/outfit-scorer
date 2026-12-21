@@ -1,5 +1,56 @@
 <view class="wrap">
 
+  <!-- 统计仪表盘 -->
+  <view wx:if="{{stats}}" class="card stat-card">
+    <view class="stat-row">
+      <view class="stat-item">
+        <text class="stat-num">🔥{{stats.streak}}</text>
+        <text class="stat-label">连穿打卡</text>
+      </view>
+      <view class="stat-item">
+        <text class="stat-num">{{stats.this_month}}</text>
+        <text class="stat-label">本月打卡</text>
+      </view>
+      <view class="stat-item">
+        <text class="stat-num">{{stats.avg_score}}</text>
+        <text class="stat-label">平均分 · 最高{{stats.best_score}}</text>
+      </view>
+    </view>
+    <text wx:if="{{stats.total && stats.prior_avg}}" class="stat-trend">近7天均分 {{stats.recent_avg}}，{{stats.trendUp ? '↑' : '↓'}}比之前（{{stats.prior_avg}}）</text>
+    <text wx:elif="{{stats.total}}" class="stat-trend">累计 {{stats.total}} 套 · 满 8 次打卡解锁均分趋势</text>
+
+    <view class="rank-block" wx:if="{{stats.top.length}}">
+      <text class="rank-title">🏆 最常穿</text>
+      <scroll-view scroll-x class="rank-scroll">
+        <view class="rank-row">
+          <view class="rank-chip" wx:for="{{stats.top}}" wx:key="id">
+            <view class="rank-dot" style="background: {{item.color_hex}};" />
+            <view class="rank-text">
+              <text class="rank-name">{{item.name}}</text>
+              <text class="rank-meta">穿{{item.wear_count}}次 · 均{{item.avg_score}}分</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="rank-block" wx:if="{{stats.idle.length}}">
+      <text class="rank-title">😴 最冷落</text>
+      <scroll-view scroll-x class="rank-scroll">
+        <view class="rank-row">
+          <view class="rank-chip" wx:for="{{stats.idle}}" wx:key="id">
+            <view class="rank-dot" style="background: {{item.color_hex}};" />
+            <view class="rank-text">
+              <text class="rank-name">{{item.name}}</text>
+              <text class="rank-meta">{{item.wear_count ? '只穿' + item.wear_count + '次' : '还没穿过'}} · 加入{{item.idle_days}}天</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+  <view wx:elif="{{statsError}}" class="state"><text class="state-err">{{statsError}}</text></view>
+
   <view wx:if="{{busy && !records.length}}" class="state">
     <text class="state-text">加载中…</text>
   </view>

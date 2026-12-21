@@ -413,6 +413,81 @@ async function deleteRecord(env, id) {
   return json({ ok: true, photo_deleted });
 }
 
+/* ---------------- 统计仪表盘（连穿/月度/均分/单品榜） ---------------- */
+async function getStats(env) {
+  const sql = neon(env.DATABASE_URL);
+  await ensureSchema(sql);
+
+  const totals = await sql`SELECT COUNT(*)::int AS total,
+    COALESCE(AVG(score), 0)::float AS avg_score,
+    COALESCE(MAX(score), 0)::int AS best,
+    COUNT(*) FILTER (WHERE created_at >= date_trunc('month', now()))::int AS this_month
+    FROM outfits`;
+
+  // 连穿天数按北京时间算：返回 YYYY-MM-DD 字符串由前端回数
+  const days = await sql`SELECT to_char((created_at AT TIME ZONE 'Asia/Shanghai')::date, 'YYYY-MM-DD') AS d
+    FROM outfits WHERE created_at >= now() - interval '120 days'
+    GROUP BY 1 ORDER BY 1 DESC LIMIT 120`;
+
+  const trend = await sql`SELECT
+    COALESCE(AVG(score) FILTER (WHERE created_at >= now() - interval '7 days'), 0)::float AS recent,
+    COALESCE(AVG(score) FILTER (WHERE created_at >= now() - interval '30 days' AND created_at < now() - interval '7 days'), 0)::float AS prior
+    FROM outfits`;
+
+  // 最常穿：穿着次数 + 该单品参与穿搭的平均分
+  const top = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+    COUNT(og.outfit_id)::int AS wear_count, COALESCE(AVG(o.score), 0)::float AS avg_score
+    FROM outfit_garments og
+    JOIN garments g ON g.id = og.garment_id
+    JOIN outfits o ON o.id = og.outfit_id
+    GROUP BY g.id
+    ORDER BY wear_count DESC, avg_score DESC
+    LIMIT 6`;
+
+  // 冷落榜：穿得最少、加入最早优先
+  const idle = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+    COUNT(og.outfit_id)::int AS wear_count, g.created_at
+    FROM garments g
+    LEFT JOIN outfit_garments og ON og.garment_id = g.id
+    GROUP BY g.id
+    ORDER BY COUNT(og.outfit_id) ASC, g.created_at ASC
+    LIMIT 6`;
+
+  // 连穿：从今天往回数，今天没打就从昨天起算
+  const daySet = new Set(days.map(r => r.d));
+  const keyOf = (dt) => {
+    const t = new Date(dt.getTime() + 8 * 3600 * 1000);
+    return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(t.getUTCDate()).padStart(2, "0")}`;
+  };
+  let streak = 0;
+  let cursor = new Date();
+  if (!daySet.has(keyOf(cursor))) cursor = new Date(Date.now() - 86400 * 1000);
+  while (daySet.has(keyOf(cursor))) { streak += 1; cursor = new Date(cursor.getTime() - 86400 * 1000); }
+
+  const t = totals[0] || {};
+  const tr = trend[0] || {};
+  const mapBrief = (r) => ({
+    id: r.id,
+    name: r.name || r.color_name || "未命名",
+    category: r.category || "",
+    color_hex: r.color_hex || "#808080",
+    wear_count: Number(r.wear_count || 0),
+    avg_score: r.avg_score != null ? Math.round(r.avg_score) : null,
+    idle_days: r.created_at ? Math.max(0, Math.floor((Date.now() - new Date(r.created_at).getTime()) / 86400000)) : null,
+  });
+  return json({
+    total: Number(t.total || 0),
+    this_month: Number(t.this_month || 0),
+    avg_score: Math.round(Number(t.avg_score || 0)),
+    best_score: Number(t.best || 0),
+    streak,
+    recent_avg: Math.round(Number(tr.recent || 0)),
+    prior_avg: Math.round(Number(tr.prior || 0)),
+    top: top.map(mapBrief),
+    idle: idle.map(mapBrief),
+  });
+}
+
 /* ---------------- 灵感收藏（喜欢的别人穿搭图） ---------------- */
 async function signInspirations(env, rows) {
   return Promise.all(rows.map(async r => {
@@ -590,6 +665,7 @@ export default {
         if (!Number.isInteger(id) || id <= 0) return json({ error: "非法 id" }, 400);
         return await deleteRecord(env, id);
       }
+      if (path === "/api/stats" && request.method === "GET") return await getStats(env);
       if (path === "/api/inspirations" && request.method === "GET") return await listInspirations(env, url);
       if (path === "/api/inspirations" && request.method === "POST") return await saveInspiration(env, await request.json());
       if (path.startsWith("/api/inspirations/") && request.method === "DELETE") {

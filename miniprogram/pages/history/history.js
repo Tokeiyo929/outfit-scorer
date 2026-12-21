@@ -9,6 +9,10 @@ Page({
     busy: false,
     error: "",
 
+    // 统计仪表盘（连穿/月度/均分/单品榜）
+    stats: null,
+    statsError: "",
+
     // 编辑浮层
     editOpen: false,
     edit: null, // { id, score, comment, topBad, bottomBad, topLike, bottomLike, photoUrl, topName, bottomName }
@@ -29,10 +33,25 @@ Page({
 
   onShow() {
     this.loadHistory(true);
+    this.loadStats();
   },
 
   onPullDownRefresh() {
-    this.loadHistory(true).then(() => wx.stopPullDownRefresh());
+    Promise.all([this.loadHistory(true), this.loadStats()]).then(() => wx.stopPullDownRefresh());
+  },
+
+  // ---------------- 统计仪表盘 ----------------
+  async loadStats() {
+    try {
+      const s = await api.getStats();
+      // 趋势：有前 30 天数据才算涨跌，否则不显示方向
+      this.setData({
+        stats: { ...s, trendUp: s.prior_avg > 0 ? s.recent_avg >= s.prior_avg : null },
+        statsError: "",
+      });
+    } catch (e) {
+      this.setData({ statsError: "统计加载失败，下拉可重试" });
+    }
   },
 
   async loadHistory(force) {

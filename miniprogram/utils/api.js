@@ -55,11 +55,15 @@ function deleteInspiration(id) {
   return request("DELETE", `/api/inspirations/${id}`);
 }
 
+// ---------------- 统计仪表盘 ----------------
+function getStats() {
+  return request("GET", `/api/stats`);
+}
+
 // ---------------- 衣服仓库 ----------------
 function listItems(limit = 60) {
   return request("GET", `/api/items?limit=${limit}`);
 }
-
 function saveItem(photo, item) {
   return request("POST", "/api/items", { photo, item });
 }
@@ -81,4 +85,4 @@ function dateText(iso) {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
 }
 
-module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, listItems, saveItem, updateItem, deleteItem, dateText };
+module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, listItems, saveItem, updateItem, deleteItem, getStats, dateText };

@@ -285,3 +285,80 @@
   width: 300px;
   height: 300px;
 }
+
+/* ---------- 统计仪表盘 ---------- */
+.stat-card {
+  margin-bottom: 20rpx;
+}
+.stat-row {
+  display: flex;
+}
+.stat-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+}
+.stat-num {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #e8613c;
+}
+.stat-label {
+  font-size: 20rpx;
+  color: #8a867e;
+}
+.stat-trend {
+  display: block;
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  color: #8a867e;
+  text-align: center;
+}
+.rank-block {
+  margin-top: 18rpx;
+}
+.rank-title {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #514d45;
+}
+.rank-scroll {
+  margin-top: 10rpx;
+  white-space: nowrap;
+}
+.rank-row {
+  display: inline-flex;
+  gap: 12rpx;
+}
+.rank-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10rpx;
+  background: #f6f5f1;
+  border-radius: 14rpx;
+  padding: 10rpx 16rpx;
+}
+.rank-dot {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 10rpx;
+  flex-shrink: 0;
+}
+.rank-text {
+  display: flex;
+  flex-direction: column;
+}
+.rank-name {
+  font-size: 22rpx;
+  color: #514d45;
+  max-width: 180rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rank-meta {
+  font-size: 20rpx;
+  color: #b3afa7;
+}
