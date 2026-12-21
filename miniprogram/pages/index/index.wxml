@@ -277,5 +277,15 @@
   </view>
 </view>
 
+<!-- 打卡里程碑庆祝 -->
+<view wx:if="{{milestone}}" class="ms-mask" catchtap="closeMilestone">
+  <view class="ms-card" catchtap="noop">
+    <text class="ms-fire">🔥</text>
+    <text class="ms-title">连续打卡 {{milestone}} 天</text>
+    <text class="ms-sub">坚持记录穿搭，风格会自己长出来</text>
+    <view class="ms-btn" catchtap="closeMilestone">好棒</view>
+  </view>
+</view>
+
 <!-- 隐藏工作画布：采样/导出/压缩共用 -->
 <canvas type="2d" id="workCanvas" class="work-canvas"></canvas>

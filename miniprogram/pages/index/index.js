@@ -71,6 +71,9 @@ Page({
     // 今日打卡状态（防重复打卡的轻提示）
     todayCount: 0,
 
+    // 打卡里程碑庆祝弹窗（0=不显示，>0=连续打卡天数）
+    milestone: 0,
+
     // 最近 3 次穿搭（首页横滑条，checkToday 顺手带回来）
     recent: [],
   },
@@ -358,6 +361,26 @@ Page({
   // ---------------- 预览：拖分界线 ----------------
   noop() {},
 
+  // 连续打卡里程碑：7/14/30/60/100/200/365 天弹一次庆祝；同一天同档只弹一次
+  async celebrateMilestone() {
+    const MILESTONES = [7, 14, 30, 60, 100, 200, 365];
+    try {
+      const resp = await api.getStats();
+      const n = resp && resp.streak;
+      if (!n || MILESTONES.indexOf(n) === -1) return;
+      const d = new Date();
+      const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const tag = `${n}@${today}`;
+      if (wx.getStorageSync("milestone_shown") === tag) return;
+      wx.setStorageSync("milestone_shown", tag);
+      this.setData({ milestone: n });
+    } catch (e) { /* 静默：庆祝不是关键路径 */ }
+  },
+
+  closeMilestone() {
+    this.setData({ milestone: 0 });
+  },
+
   async boundaryTouchStart(e) {
     this.photoRect = await this.queryPhotoRect();
     this.applyBoundary(e.touches[0].clientY);
@@ -638,6 +661,7 @@ Page({
       this.recoItems = null;
       this.setData({ saveBusy: false, saveState: "已保存", todayCount: this.data.todayCount + 1 });
       this.checkToday(); // 刷新防重复计数 + 最近穿搭条
+      this.celebrateMilestone(); // 命中里程碑就弹庆祝，静默失败
     } catch (e) {
       this.setData({ saveBusy: false, saveState: "保存失败：" + e.message });
     }
