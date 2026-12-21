@@ -16,6 +16,10 @@ Page({
     // 榜单点击后的单品筛选
     garmentFilter: null,
 
+    // 月份快筛：最近 6 个月 chip，与单品筛选可叠加
+    months: ["全部"],
+    monthFilter: "全部",
+
     // 编辑浮层换单品的选择器
     garmentPickerOpen: false,
     garmentPickerSlot: "",
@@ -47,8 +51,26 @@ Page({
       wx.removeStorageSync("historyGarmentFilter");
       this.setData({ garmentFilter: pending });
     }
+    this.refreshMonths();
     this.loadHistory(true);
     this.loadStats();
+  },
+
+  // 最近 6 个月的月份 chip（先 setDate(1) 防 31 号 setMonth 跳月）
+  refreshMonths() {
+    const months = ["全部"];
+    const d = new Date();
+    d.setDate(1);
+    for (let i = 0; i < 6; i++) {
+      months.push(`${d.getMonth() + 1}月`);
+      d.setMonth(d.getMonth() - 1);
+    }
+    this.setData({ months });
+  },
+
+  switchMonth(e) {
+    this.setData({ monthFilter: e.currentTarget.dataset.m || "全部" });
+    this.loadHistory(true);
   },
 
   onPullDownRefresh() {
@@ -87,11 +109,16 @@ Page({
     this.setData({ busy: true, error: "" });
     try {
       const f = this.data.garmentFilter;
-      const resp = await api.listRecords(30, f ? f.id : undefined);
+      // 选了月份就多拉点再前端过滤（单月一般不满 30 条）
+      const resp = await api.listRecords(this.data.monthFilter === "全部" ? 30 : 100, f ? f.id : undefined);
+      let recs = resp.records;
+      if (this.data.monthFilter !== "全部") {
+        recs = recs.filter((r) => `${new Date(r.created_at).getMonth() + 1}月` === this.data.monthFilter);
+      }
       this.setData({
         busy: false,
         // 评分高在前；同分时新的在前
-        records: resp.records
+        records: recs
           .map((r) => ({
             ...r,
             dateText: api.dateText(r.created_at),

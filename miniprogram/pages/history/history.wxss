@@ -384,6 +384,27 @@
   color: #b3afa7;
 }
 
+/* 月份快筛 chip */
+.month-bar {
+  display: flex;
+  flex-direction: row;
+  white-space: nowrap;
+  padding: 4rpx 4rpx 16rpx;
+}
+.month-chip {
+  display: inline-block;
+  font-size: 24rpx;
+  color: #8a867e;
+  background: #f2f0ea;
+  border-radius: 24rpx;
+  padding: 10rpx 26rpx;
+  margin-right: 14rpx;
+}
+.month-chip.on {
+  background: #e8613c;
+  color: #fff;
+}
+
 /* 单品筛选条 */
 .filter-bar {
   display: flex;

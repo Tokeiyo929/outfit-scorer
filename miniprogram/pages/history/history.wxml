@@ -69,7 +69,7 @@
   </view>
 
   <view wx:elif="{{!records.length}}" class="state">
-    <text class="state-text">{{garmentFilter ? '这件单品还没穿过' : '还没有记录'}}</text>
+    <text class="state-text">{{garmentFilter ? '这件单品还没穿过' : (monthFilter !== '全部' ? monthFilter + '还没打卡' : '还没有记录')}}</text>
     <text wx:if="{{error}}" class="state-err">{{error}}</text>
   </view>
 
