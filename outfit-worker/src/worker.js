@@ -442,6 +442,16 @@ async function getStats(env) {
     COALESCE(AVG(score) FILTER (WHERE created_at >= now() - interval '30 days' AND created_at < now() - interval '7 days'), 0)::float AS prior
     FROM outfits`;
 
+  // 本月月报：均分 + 最高分一套（一套一行的 DISTINCT ON 取当月最佳）
+  const monthBest = await sql`SELECT score, comment,
+    to_char((created_at AT TIME ZONE 'Asia/Shanghai')::date, 'MM-DD') AS d
+    FROM outfits
+    WHERE created_at >= date_trunc('month', now())
+    ORDER BY score DESC, created_at ASC LIMIT 1`;
+  const monthAgg = await sql`SELECT COALESCE(AVG(score), 0)::float AS m_avg,
+    COUNT(DISTINCT (created_at AT TIME ZONE 'Asia/Shanghai')::date)::int AS m_days
+    FROM outfits WHERE created_at >= date_trunc('month', now())`;
+
   // 最常穿：穿着次数 + 该单品参与穿搭的平均分
   const top = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
     COUNT(og.outfit_id)::int AS wear_count, COALESCE(AVG(o.score), 0)::float AS avg_score
@@ -516,6 +526,9 @@ async function getStats(env) {
     streak,
     recent_avg: Math.round(Number(tr.recent || 0)),
     prior_avg: Math.round(Number(tr.prior || 0)),
+    month_avg: Math.round(Number((monthAgg[0] || {}).m_avg || 0)),
+    month_days: Number((monthAgg[0] || {}).m_days || 0),
+    month_best: monthBest[0] ? { score: Number(monthBest[0].score), date: monthBest[0].d, comment: monthBest[0].comment || "" } : null,
     top: top.map(mapBrief),
     idle: idle.map(mapBrief),
     bad: badRank.map(r => ({

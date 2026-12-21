@@ -19,6 +19,7 @@
     <text wx:if="{{stats.total && stats.prior_avg}}" class="stat-trend">近7天均分 {{stats.recent_avg}}，{{stats.trendUp ? '↑' : '↓'}}比之前（{{stats.prior_avg}}）</text>
     <text wx:elif="{{stats.total}}" class="stat-trend">累计 {{stats.total}} 套 · 满 8 次打卡解锁均分趋势</text>
     <text wx:if="{{stats.bad_top || stats.bad_bottom}}" class="stat-trend">⚡ 雷点 {{stats.bad_top + stats.bad_bottom}} 次：上衣 {{stats.bad_top}} · 裤子 {{stats.bad_bottom}}，踩雷位少穿</text>
+    <text wx:if="{{stats.month_days}}" class="stat-trend">📅 本月 {{stats.month_days}} 天打卡，均分 {{stats.month_avg}}{{stats.month_best ? '，最高一套 ' + stats.month_best.score + ' 分（' + stats.month_best.date + (stats.month_best.comment ? ' ' + stats.month_best.comment : '') + '）' : ''}}</text>
 
     <view class="rank-block" wx:if="{{stats.bad.length}}">
       <text class="rank-title">⚠️ 常被嫌弃</text>
