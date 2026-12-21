@@ -403,6 +403,10 @@
 .cal-cell.on.today {
   color: #fff;
 }
+/* 月历格子被点选当天筛选时橙描边 */
+.cal-cell.on.sel {
+  box-shadow: inset 0 0 0 4rpx #e8613c;
+}
 .rank-block {
   margin-top: 18rpx;
 }

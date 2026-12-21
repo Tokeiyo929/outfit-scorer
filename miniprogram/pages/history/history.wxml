@@ -28,7 +28,8 @@
       </view>
       <view class="cal-grid">
         <view wx:for="{{calCells}}" wx:key="index"
-              class="cal-cell {{item.empty ? 'empty' : ''}} {{item.on ? 'on' : ''}} {{item.today ? 'today' : ''}}">{{item.d || ''}}</view>
+              class="cal-cell {{item.empty ? 'empty' : ''}} {{item.on ? 'on' : ''}} {{item.today ? 'today' : ''}} {{dayFilter.key === item.key ? 'sel' : ''}}"
+              bindtap="pickCalDay" data-key="{{item.key}}" data-on="{{item.on ? 1 : 0}}">{{item.d || ''}}</view>
       </view>
     </view>
 
@@ -137,12 +138,18 @@
     <text class="filter-clear" bindtap="clearColorFilter">✕ 看全部</text>
   </view>
 
+  <view wx:if="{{dayFilter}}" class="card filter-bar">
+    <view class="filter-dot" style="background: #3a9e5f;" />
+    <text class="filter-text">{{dayFilter.label}} 的穿搭</text>
+    <text class="filter-clear" bindtap="clearDayFilter">✕ 看全部</text>
+  </view>
+
   <view wx:if="{{busy && !records.length}}" class="state">
     <text class="state-text">加载中…</text>
   </view>
 
   <view wx:elif="{{!records.length}}" class="state">
-    <text class="state-text">{{garmentFilter ? '这件单品还没穿过' : (colorFilter ? '这个颜色还没穿过' : (monthFilter !== '全部' ? monthFilter + '还没打卡' : '还没有记录'))}}</text>
+    <text class="state-text">{{garmentFilter ? '这件单品还没穿过' : (colorFilter ? '这个颜色还没穿过' : (dayFilter ? dayFilter.label + '没打卡' : (monthFilter !== '全部' ? monthFilter + '还没打卡' : '还没有记录')))}}</text>
     <text wx:if="{{error}}" class="state-err">{{error}}</text>
   </view>
 

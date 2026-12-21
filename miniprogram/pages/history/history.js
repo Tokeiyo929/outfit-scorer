@@ -17,6 +17,7 @@ Page({
     // 榜单点击后的单品筛选
     garmentFilter: null,
     colorFilter: null, // { name, hex } 点颜色榜 chip 进入按色筛选
+    dayFilter: null, // { key: 'YYYY-MM-DD', label: 'M月D日' } 点月历打卡日看当天穿搭
 
     // 月份快筛：最近 6 个月 chip，与单品筛选可叠加
     months: ["全部"],
@@ -100,9 +101,25 @@ Page({
     for (let i = 0; i < firstDow; i++) cells.push({ empty: true });
     for (let d = 1; d <= dim; d++) {
       const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      cells.push({ d, on: set.has(key), today: d === now.getDate() });
+      cells.push({ d, key, on: set.has(key), today: d === now.getDate() });
     }
     return cells;
+  },
+
+  // 点月历打卡日 → 只看当天穿搭；再点同一格取消
+  pickCalDay(e) {
+    const { key, on } = e.currentTarget.dataset;
+    if (!key || !on) return; // 空格和没打卡的日子不可点
+    const cur = this.data.dayFilter;
+    if (cur && cur.key === key) { this.clearDayFilter(); return; }
+    const [, mm, dd] = key.split("-");
+    this.setData({ dayFilter: { key, label: `${Number(mm)}月${Number(dd)}日` } });
+    this.loadHistory(true);
+  },
+
+  clearDayFilter() {
+    this.setData({ dayFilter: null });
+    this.loadHistory(true);
   },
 
   async loadStats() {
@@ -155,10 +172,19 @@ Page({
     this.setData({ busy: true, error: "" });
     try {
       const f = this.data.garmentFilter;
-      // 选了月份就多拉点再前端过滤（单月一般不满 30 条）
-      const resp = await api.listRecords(this.data.monthFilter === "全部" ? 30 : 100, f ? f.id : undefined);
+      // 选了月份/某天就多拉点再前端过滤（单月一般不满 30 条）
+      const limit = (this.data.dayFilter || this.data.monthFilter !== "全部") ? 100 : 30;
+      const resp = await api.listRecords(limit, f ? f.id : undefined);
       let recs = resp.records;
-      if (this.data.monthFilter !== "全部") {
+      // 当天筛选优先于月份筛选（点月历格子进来就是看某天的）
+      if (this.data.dayFilter) {
+        const want = this.data.dayFilter.key;
+        recs = recs.filter((r) => {
+          const d = new Date(r.created_at);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          return key === want;
+        });
+      } else if (this.data.monthFilter !== "全部") {
         recs = recs.filter((r) => `${new Date(r.created_at).getMonth() + 1}月` === this.data.monthFilter);
       }
       // 颜色筛选：记录的上衣/裤子或附加单品的颜色名对上就算
