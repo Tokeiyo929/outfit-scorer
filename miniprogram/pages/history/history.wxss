@@ -353,6 +353,9 @@
   display: inline-flex;
   gap: 12rpx;
 }
+.rank-chip.chip-active {
+  outline: 3rpx solid #e8956d;
+}
 .rank-chip {
   display: inline-flex;
   align-items: center;

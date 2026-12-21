@@ -15,6 +15,7 @@ Page({
 
     // 榜单点击后的单品筛选
     garmentFilter: null,
+    colorFilter: null, // { name, hex } 点颜色榜 chip 进入按色筛选
 
     // 月份快筛：最近 6 个月 chip，与单品筛选可叠加
     months: ["全部"],
@@ -103,6 +104,23 @@ Page({
     this.loadHistory(true);
   },
 
+  // 点颜色榜 chip → 看带这个颜色的穿搭；再点同一个 chip 取消
+  filterByColor(e) {
+    const { name, hex } = e.currentTarget.dataset;
+    const cur = this.data.colorFilter;
+    if (cur && cur.name === name) {
+      this.clearColorFilter();
+      return;
+    }
+    this.setData({ colorFilter: { name, hex } });
+    this.loadHistory(true);
+  },
+
+  clearColorFilter() {
+    this.setData({ colorFilter: null });
+    this.loadHistory(true);
+  },
+
   async loadHistory(force) {
     if (this.data.busy) return;
     if (!force && this.data.records.length) return;
@@ -114,6 +132,15 @@ Page({
       let recs = resp.records;
       if (this.data.monthFilter !== "全部") {
         recs = recs.filter((r) => `${new Date(r.created_at).getMonth() + 1}月` === this.data.monthFilter);
+      }
+      // 颜色筛选：记录的上衣/裤子或附加单品的颜色名对上就算
+      if (this.data.colorFilter) {
+        const want = this.data.colorFilter.name;
+        recs = recs.filter((r) => {
+          const names = [(r.top && r.top.name) || "", (r.bottom && r.bottom.name) || ""]
+            .concat((r.garments || []).map((g) => g.color_name || g.name || ""));
+          return names.indexOf(want) !== -1;
+        });
       }
       this.setData({
         busy: false,

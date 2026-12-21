@@ -59,7 +59,9 @@
       <text class="rank-title">🎨 分数最高的颜色</text>
       <scroll-view scroll-x class="rank-scroll">
         <view class="rank-row">
-          <view class="rank-chip" wx:for="{{stats.colors}}" wx:key="name">
+          <view class="rank-chip {{colorFilter && colorFilter.name === item.name ? 'chip-active' : ''}}"
+                wx:for="{{stats.colors}}" wx:key="name"
+                bindtap="filterByColor" data-name="{{item.name}}" data-hex="{{item.hex}}">
             <view class="rank-dot" style="background: {{item.hex}};" />
             <view class="rank-text">
               <text class="rank-name">{{item.name}}</text>
@@ -79,12 +81,18 @@
     <text class="filter-clear" bindtap="clearGarmentFilter">✕ 看全部</text>
   </view>
 
+  <view wx:if="{{colorFilter}}" class="card filter-bar">
+    <view class="filter-dot" style="background: {{colorFilter.hex}};" />
+    <text class="filter-text">{{colorFilter.name}}色的穿搭</text>
+    <text class="filter-clear" bindtap="clearColorFilter">✕ 看全部</text>
+  </view>
+
   <view wx:if="{{busy && !records.length}}" class="state">
     <text class="state-text">加载中…</text>
   </view>
 
   <view wx:elif="{{!records.length}}" class="state">
-    <text class="state-text">{{garmentFilter ? '这件单品还没穿过' : (monthFilter !== '全部' ? monthFilter + '还没打卡' : '还没有记录')}}</text>
+    <text class="state-text">{{garmentFilter ? '这件单品还没穿过' : (colorFilter ? '这个颜色还没穿过' : (monthFilter !== '全部' ? monthFilter + '还没打卡' : '还没有记录'))}}</text>
     <text wx:if="{{error}}" class="state-err">{{error}}</text>
   </view>
 
