@@ -10,8 +10,21 @@
     <text wx:if="{{error}}" class="state-err">{{error}}</text>
   </view>
 
-  <view wx:else class="grid">
-    <view class="cell card" wx:for="{{list}}" wx:key="id" bindtap="openEdit" data-id="{{item.id}}">
+  <block wx:else>
+    <!-- 分类筛选 -->
+    <scroll-view scroll-x class="cat-tabs" enhanced show-scrollbar="{{false}}">
+      <view class="cat-tab {{catFilter === '全部' ? 'on' : ''}}" bindtap="switchCat" data-cat="全部">全部</view>
+      <view class="cat-tab {{catFilter === item ? 'on' : ''}}" wx:for="{{categories}}" wx:key="*this"
+            bindtap="switchCat" data-cat="{{item}}">{{item}}</view>
+    </scroll-view>
+
+    <view wx:if="{{!filtered.length}}" class="state">
+      <text class="state-text">「{{catFilter}}」分类还没有单品</text>
+      <text class="state-hint">点右下角 ＋ 拍照收进来</text>
+    </view>
+
+    <view wx:else class="grid">
+      <view class="cell card" wx:for="{{filtered}}" wx:key="id" bindtap="openEdit" data-id="{{item.id}}">
       <image wx:if="{{item.photo_url}}" class="pic" src="{{item.photo_url}}" mode="aspectFill" lazy-load />
       <view wx:else class="pic color-pic" style="background: {{item.color.hex}};">
         <text class="color-pic-name {{item.darkText ? 'dark' : ''}}">{{item.displayName}}</text>
@@ -28,7 +41,8 @@
         <text wx:if="{{item.note}}" class="note">💬 {{item.note}}</text>
       </view>
     </view>
-  </view>
+    </view>
+  </block>
 
   <text wx:if="{{error && list.length}}" class="state-err inline-err">{{error}}</text>
 </view>

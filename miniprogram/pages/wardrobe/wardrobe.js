@@ -24,6 +24,8 @@ function needDarkText(hex) {
 Page({
   data: {
     list: [],
+    filtered: [],
+    catFilter: "全部",
     busy: false,
     error: "",
 
@@ -95,9 +97,22 @@ Page({
           },
         })),
       });
+      this.applyFilter();
     } catch (e) {
       this.setData({ busy: false, error: "仓库加载失败，检查网络后重试" });
     }
+  },
+
+  // 分类筛选：list 全量在内存，纯前端切
+  applyFilter() {
+    const f = this.data.catFilter;
+    const filtered = f === "全部" ? this.data.list : this.data.list.filter((r) => (r.category || "打底") === f);
+    this.setData({ filtered });
+  },
+
+  switchCat(e) {
+    this.setData({ catFilter: e.currentTarget.dataset.cat || "全部" });
+    this.applyFilter();
   },
 
   // ---------------- 识色帮手 ----------------
