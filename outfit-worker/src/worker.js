@@ -395,9 +395,15 @@ async function updateRecord(env, id, body) {
 async function listRecords(env, url) {
   const limit = Math.min(Number(url.searchParams.get("limit")) || CONFIG.records.default_page_size, CONFIG.records.max_page_size);
   const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
+  const garmentId = url.searchParams.get("garment_id");
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT * FROM outfits ORDER BY created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`;
+  // 带 garment_id 时只看这件单品参与过的穿搭
+  const rows = garmentId
+    ? await sql`SELECT o.* FROM outfits o
+        JOIN outfit_garments og ON og.outfit_id = o.id AND og.garment_id = ${garmentId}
+        ORDER BY o.created_at DESC, o.id DESC LIMIT ${limit} OFFSET ${offset}`
+    : await sql`SELECT * FROM outfits ORDER BY created_at DESC, id DESC LIMIT ${limit} OFFSET ${offset}`;
   const records = await signRecords(env, sql, rows);
   return json({ records, has_more: rows.length === limit });
 }

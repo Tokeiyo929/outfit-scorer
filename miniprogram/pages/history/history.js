@@ -13,6 +13,9 @@ Page({
     stats: null,
     statsError: "",
 
+    // 榜单点击后的单品筛选
+    garmentFilter: null,
+
     // 编辑浮层
     editOpen: false,
     edit: null, // { id, score, comment, topBad, bottomBad, topLike, bottomLike, photoUrl, topName, bottomName }
@@ -54,12 +57,25 @@ Page({
     }
   },
 
+  // 点榜单单品 → 只看它参与过的穿搭
+  filterByGarment(e) {
+    const { id, name, category, hex } = e.currentTarget.dataset;
+    this.setData({ garmentFilter: { id, name, category, hex } });
+    this.loadHistory(true);
+  },
+
+  clearGarmentFilter() {
+    this.setData({ garmentFilter: null });
+    this.loadHistory(true);
+  },
+
   async loadHistory(force) {
     if (this.data.busy) return;
     if (!force && this.data.records.length) return;
     this.setData({ busy: true, error: "" });
     try {
-      const resp = await api.listRecords(30);
+      const f = this.data.garmentFilter;
+      const resp = await api.listRecords(30, f ? f.id : undefined);
       this.setData({
         busy: false,
         // 评分高在前；同分时新的在前

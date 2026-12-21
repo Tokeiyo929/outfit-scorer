@@ -26,8 +26,10 @@ function request(method, path, body) {
 }
 
 // Postgres int8 经 postgres.js 出来是字符串（"10"），id 直接按 string 用
-function listRecords(limit = 30) {
-  return request("GET", `/api/records?limit=${limit}`);
+// garmentId 可选：只看这件单品参与过的穿搭
+function listRecords(limit = 30, garmentId) {
+  const q = garmentId ? `&garment_id=${encodeURIComponent(garmentId)}` : "";
+  return request("GET", `/api/records?limit=${limit}${q}`);
 }
 
 function saveRecord(photo, record) {
