@@ -408,6 +408,35 @@
   color: #b3afa7;
 }
 
+/* 闲置提醒条：橙底轻提示，点进闲置筛选后变激活态 */
+.idle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fdf0e7;
+  border-radius: 14rpx;
+  padding: 14rpx 20rpx;
+  margin-bottom: 14rpx;
+}
+.idle-bar-text {
+  font-size: 24rpx;
+  color: #b07b3a;
+  font-weight: 500;
+}
+.idle-bar-go {
+  font-size: 22rpx;
+  color: #e8613c;
+  flex-shrink: 0;
+  margin-left: 12rpx;
+}
+.idle-bar.on {
+  background: #f6f5f1;
+}
+.idle-bar.on .idle-bar-text {
+  color: #8a867e;
+  font-weight: 400;
+}
+
 /* 分类筛选 tab */
 .cat-tabs {
   display: flex;

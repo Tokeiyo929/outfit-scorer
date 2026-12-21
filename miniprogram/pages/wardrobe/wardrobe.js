@@ -47,6 +47,11 @@ Page({
     sortMode: "worn",
     sortLabel: "常穿优先",
 
+    // 闲置提醒条：闲置超30天的件数（≥60 天重灾另计），点条进闲置筛选
+    idleN: 0,
+    idleHotN: 0,
+    idleFilter: false,
+
     // 编辑浮层顶部的穿着数据统计
     gStats: null,
     gStatsBusy: false,
@@ -115,9 +120,7 @@ Page({
     this.setData({ busy: true, error: "" });
     try {
       const resp = await api.listItems(60);
-      this.setData({
-        busy: false,
-        list: resp.items.map((r) => ({
+      const items = resp.items.map((r) => ({
           ...r,
           dateText: api.dateText(r.created_at),
           category: r.category || "打底",
@@ -129,7 +132,12 @@ Page({
           },
           idle: idleText(r),
           idleHot: idleHot(r),
-        })),
+        }));
+      this.setData({
+        busy: false,
+        list: items,
+        idleN: items.filter((it) => it.idle).length,
+        idleHotN: items.filter((it) => it.idleHot).length,
       });
       this.applyFilter();
     } catch (e) {
@@ -140,7 +148,9 @@ Page({
   // 分类筛选 + 排序：list 全量在内存，纯前端切
   applyFilter() {
     const f = this.data.catFilter;
-    const filtered = f === "全部" ? this.data.list.slice() : this.data.list.filter((r) => (r.category || "打底") === f);
+    let filtered = f === "全部" ? this.data.list.slice() : this.data.list.filter((r) => (r.category || "打底") === f);
+    // 闲置筛选：只留 30 天没穿的
+    if (this.data.idleFilter) filtered = filtered.filter((r) => r.idle);
     // 常穿优先：穿次多在前，同次数新加入的在前；新加入优先：按创建时间新的在前；
     // 闲置优先：最久没穿的在前（没穿过的按加入时间算）
     if (this.data.sortMode === "worn") {
@@ -155,6 +165,17 @@ Page({
 
   switchCat(e) {
     this.setData({ catFilter: e.currentTarget.dataset.cat || "全部" });
+    this.applyFilter();
+  },
+
+  // 点闲置提醒条：进/出闲置筛选，进时切到闲置优先排序最直观
+  toggleIdleFilter() {
+    const on = !this.data.idleFilter;
+    this.setData({
+      idleFilter: on,
+      sortMode: on ? "idle" : "worn",
+      sortLabel: on ? "闲置优先" : "常穿优先",
+    });
     this.applyFilter();
   },
 

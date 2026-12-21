@@ -11,6 +11,15 @@
   </view>
 
   <block wx:else>
+    <!-- 闲置提醒条：有 30 天没穿的单品才出现，点进闲置筛选 -->
+    <view wx:if="{{idleN && !idleFilter}}" class="idle-bar" bindtap="toggleIdleFilter">
+      <text class="idle-bar-text">⚡ {{idleN}}件单品闲置超30天{{idleHotN ? "（" + idleHotN + "件超60天）" : ""}}</text>
+      <text class="idle-bar-go">点看 ›</text>
+    </view>
+    <view wx:elif="{{idleFilter}}" class="idle-bar on" bindtap="toggleIdleFilter">
+      <text class="idle-bar-text">✕ 正在看闲置单品（{{idleN}}件，闲置最久在前）</text>
+    </view>
+
     <!-- 分类筛选 -->
     <scroll-view scroll-x class="cat-tabs" enhanced show-scrollbar="{{false}}">
       <view class="cat-tab {{catFilter === '全部' ? 'on' : ''}}" bindtap="switchCat" data-cat="全部">全部</view>
