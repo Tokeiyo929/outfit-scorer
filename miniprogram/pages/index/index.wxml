@@ -29,6 +29,7 @@
   <view class="card" wx:if="{{stage === 'pick'}}">
     <button class="btn-main pick-btn" bindtap="chooseCamera">📷 拍照</button>
     <button class="btn-ghost pick-btn" bindtap="chooseAlbum">🏞 从相册选</button>
+    <button class="btn-ghost pick-btn reco-btn" bindtap="openReco">✨ 今日推荐（从仓库挑搭配）</button>
   </view>
 
   <!-- 裁剪 -->
@@ -196,6 +197,51 @@
 
     <view class="btn-row">
       <button class="btn-ghost half-btn" bindtap="closeGarmentPicker">取消</button>
+    </view>
+  </view>
+</view>
+
+<!-- 今日推荐浮层 -->
+<view wx:if="{{recoOpen}}" class="mask" bindtap="closeReco">
+  <view class="sheet card reco-sheet" catchtap="noop">
+    <view class="sheet-title">✨ 今日推荐</view>
+    <text class="sheet-hint">{{weather ? '按今天的天气 ' + weather.feels + '° 从仓库挑的搭配' : '按配色和穿着次数挑的搭配'}}</text>
+
+    <view wx:if="{{recoBusy}}" class="g-state">
+      <text class="state-text">算搭配中…</text>
+    </view>
+    <view wx:elif="{{!recoList.length}}" class="g-state">
+      <text class="state-text">仓库里还没有上衣和裤子各一件</text>
+      <button class="btn-main g-go" bindtap="goWardrobe">去仓库新建</button>
+    </view>
+    <scroll-view wx:else scroll-y class="g-list reco-list">
+      <view class="reco-card" wx:for="{{recoList}}" wx:key="key">
+        <view class="reco-pair">
+          <view class="reco-item">
+            <image wx:if="{{item.top.photo_url}}" class="reco-thumb" src="{{item.top.photo_url}}" mode="aspectFill" />
+            <view wx:else class="reco-thumb" style="background: {{item.top.hex}};"></view>
+            <text class="reco-name">{{item.top.label}}</text>
+            <text class="reco-cat">{{item.top.category}}</text>
+          </view>
+          <text class="reco-plus">＋</text>
+          <view class="reco-item">
+            <image wx:if="{{item.bottom.photo_url}}" class="reco-thumb" src="{{item.bottom.photo_url}}" mode="aspectFill" />
+            <view wx:else class="reco-thumb" style="background: {{item.bottom.hex}};"></view>
+            <text class="reco-name">{{item.bottom.label}}</text>
+            <text class="reco-cat">{{item.bottom.category}}</text>
+          </view>
+        </view>
+        <view class="reco-meta">
+          <text wx:if="{{item.harmony}}" class="reco-tag" style="background: {{item.harmony.color}};">{{item.harmony.type}}</text>
+          <text class="reco-reason" wx:for="{{item.reasons}}" wx:for-item="r" wx:key="*this">{{r}}</text>
+        </view>
+        <button class="btn-main reco-use" bindtap="useReco" data-key="{{item.key}}">采用这套</button>
+      </view>
+    </scroll-view>
+
+    <view class="btn-row">
+      <button class="btn-ghost half-btn" bindtap="moreReco" wx:if="{{!recoBusy && recoList.length}}">换一批</button>
+      <button class="btn-ghost half-btn" bindtap="closeReco">收起</button>
     </view>
   </view>
 </view>

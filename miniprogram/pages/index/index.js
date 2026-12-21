@@ -4,6 +4,7 @@ const analyzer = require("../../utils/analyzer");
 const cm = require("../../utils/colormath");
 const api = require("../../utils/api");
 const weather = require("../../utils/weather");
+const reco = require("../../utils/recommend");
 
 const MAX_CROP_EDGE = 1600;   // 裁剪输出最长边
 const SAMPLE_EDGE = 260;      // 识别采样最长边
@@ -59,6 +60,12 @@ Page({
     comment: "",
     saveBusy: false,
     saveState: "",
+
+    // 今日推荐浮层
+    recoOpen: false,
+    recoBusy: false,
+    recoList: [],   // { key, top, bottom, harmony, reasons, score }
+    recoRound: 0,
   },
 
   // 非渲染状态
@@ -74,6 +81,7 @@ Page({
   photoRect: null,     // 照片显示区域（touchstart 时缓存）
   touchStart: null,    // 结果阶段区分 tap/滑动
   contentW: 0,
+  recoItems: null,     // 今日推荐的仓库单品缓存（一次拉取，换一批本地重排）
 
   onLoad() {
     const ww = wx.getSystemInfoSync().windowWidth;
@@ -462,8 +470,60 @@ Page({
   },
 
   goWardrobe() {
-    this.setData({ garmentPickerOpen: false });
+    this.setData({ garmentPickerOpen: false, recoOpen: false });
     wx.switchTab({ url: "/pages/wardrobe/wardrobe" });
+  },
+
+  // ---------------- 今日推荐 ----------------
+  async openReco() {
+    if (this.data.recoOpen) return;
+    this.setData({ recoOpen: true, recoBusy: true, recoList: [] });
+    try {
+      if (!this.recoItems) {
+        const resp = await api.listItems(100);
+        this.recoItems = resp.items;
+      }
+      this.buildReco();
+    } catch (e) {
+      if (this.data.recoOpen) this.setData({ recoBusy: false });
+      wx.showToast({ title: "推荐加载失败", icon: "none" });
+    }
+  },
+
+  buildReco() {
+    const feels = this.data.weather && typeof this.data.weather.feels === "number" ? this.data.weather.feels : null;
+    this.setData({
+      recoBusy: false,
+      recoList: reco.recommend(this.recoItems, feels, this.data.recoRound),
+    });
+  },
+
+  moreReco() {
+    this.setData({ recoRound: this.data.recoRound + 1 });
+    this.buildReco();
+  },
+
+  closeReco() {
+    this.setData({ recoOpen: false });
+  },
+
+  // 采用推荐组合：填进结果阶段的单品槽，用户只需按推荐拍照
+  useReco(e) {
+    const key = e.currentTarget.dataset.key;
+    const pair = this.data.recoList.find((p) => p.key === key);
+    if (!pair) return;
+    const toGarment = (g) => ({
+      id: g.id,
+      name: g.name,
+      category: g.category,
+      color: { name: g.label, hex: g.hex, hsl: g.hslStr },
+    });
+    this.setData({
+      recoOpen: false,
+      topGarment: toGarment(pair.top),
+      bottomGarment: toGarment(pair.bottom),
+    });
+    wx.showToast({ title: "已采用，按推荐拍照吧", icon: "none" });
   },
 
   toggleTopBad() { this.setData({ topBad: !this.data.topBad, topLike: false }); },

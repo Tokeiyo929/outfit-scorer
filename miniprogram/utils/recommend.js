@@ -1,0 +1,90 @@
+// 今日推荐：从仓库单品生成穿搭组合（top+bottom 打分排序）
+// 打分思路参考成熟开源衣橱项目：wardrobe-Go（穿搭规划+穿着历史）、Outfit-Assistant（天气驱动推荐）、
+// fashion-skill（衣橱清单→搭配推荐）：配色协调（色轮理论）+ 喜欢度 + 少穿优先 + 天气适配
+const cm = require("./colormath");
+
+// "hsl(120,30,50%)" → {h:120, s:0.3, l:0.5}（colormath.hslStr 的逆运算）
+function parseHsl(str) {
+  const m = /^hsl\((-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)%\)$/.exec(String(str || "").trim());
+  if (!m) return null;
+  return { h: Number(m[1]), s: Number(m[2]) / 100, l: Number(m[3]) / 100 };
+}
+
+const HARMONY_BONUS = { "同色系": 26, "协调": 20, "反差": 12 };
+const HARMONY_COLOR = { "同色系": "#3a9e5f", "协调": "#4a90d9", "反差": "#e8613c" };
+
+// 天气适配：体感温度 → 上衣分类加分（冷天厚款优先，热天薄打底）
+function weatherBonus(category, feels) {
+  const thick = category === "毛衣" || category === "外套";
+  if (typeof feels !== "number") return 4;
+  if (feels < 8) return thick ? 12 : 2;
+  if (feels < 15) return thick ? 8 : 5;
+  if (feels < 25) return 4;
+  return thick ? 0 : 10;
+}
+
+// 少穿优先：穿得越少加分越大，平摊穿着（成熟衣橱 App 的 cost-per-wear 思路）
+function wearBonus(wearCount) {
+  return Math.max(0, 10 - (Number(wearCount) || 0) * 2);
+}
+
+// 伪随机扰动：round 作种子，「换一批」能看到不同组合
+function jitter(seed) {
+  const x = Math.sin(seed) * 43758.5453;
+  return (x - Math.floor(x)) * 10;
+}
+
+function reasonOf(pair, feels) {
+  const rs = [];
+  if (pair.harmony) rs.push(`${pair.harmony.type} · ${pair.harmony.desc}`);
+  if (typeof feels === "number" && feels < 8 && (pair.top.category === "毛衣" || pair.top.category === "外套")) rs.push("冷天厚款优先");
+  if (typeof feels === "number" && feels >= 25 && pair.top.category === "打底") rs.push("热天薄上衣");
+  if (!pair.top.wear_count || !pair.bottom.wear_count) rs.push("有件还没穿过");
+  return rs;
+}
+
+/* items：/api/items 列表；feels：体感温度（无天气传 null）；round：换一批的轮次 */
+function recommend(items, feels, round) {
+  const tops = [], bottoms = [];
+  for (const it of items || []) {
+    const rec = {
+      id: it.id,
+      name: it.name || "",
+      label: it.name || (it.color && it.color.name) || "未命名",
+      category: it.category || "打底",
+      hex: (it.color && it.color.hex) || "#808080",
+      hsl: parseHsl(it.color && it.color.hsl),
+      hslStr: (it.color && it.color.hsl) || "",
+      photo_url: it.photo_url || "",
+      like_level: it.like_level || 0,
+      wear_count: it.wear_count || 0,
+    };
+    if (it.category === "裤子") bottoms.push(rec);
+    else if (it.category === "打底" || it.category === "毛衣" || it.category === "外套") tops.push(rec);
+  }
+
+  const pairs = [];
+  for (const t of tops) {
+    for (const b of bottoms) {
+      const res = t.hsl && b.hsl ? cm.pairHarmony(t.hsl, b.hsl) : null;
+      const score = (res ? HARMONY_BONUS[res.type] : 8)
+        + (t.like_level + b.like_level) * 4
+        + wearBonus(t.wear_count) + wearBonus(b.wear_count)
+        + weatherBonus(t.category, feels)
+        + jitter(round * 7919 + t.id * 31 + b.id * 7);
+      const pair = {
+        key: `${t.id}_${b.id}`,
+        top: t,
+        bottom: b,
+        harmony: res ? { type: res.type, desc: res.desc, color: HARMONY_COLOR[res.type] || "#8a867e" } : null,
+        score: Math.round(score * 10) / 10,
+      };
+      pair.reasons = reasonOf(pair, feels);
+      pairs.push(pair);
+    }
+  }
+  pairs.sort((a, b) => b.score - a.score);
+  return pairs.slice(0, 4);
+}
+
+module.exports = { recommend, parseHsl };
