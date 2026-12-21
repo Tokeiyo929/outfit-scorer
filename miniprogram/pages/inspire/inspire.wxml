@@ -12,7 +12,7 @@
 
   <view wx:else class="grid">
     <view class="cell card" wx:for="{{list}}" wx:key="id"
-          bindlongpress="itemLongPress" data-id="{{item.id}}">
+          bindtap="previewItem" bindlongpress="itemLongPress" data-id="{{item.id}}">
       <image class="pic" src="{{item.photo_url}}" mode="aspectFill" lazy-load />
       <view wx:if="{{item.note}}" class="note">{{item.note}}</view>
       <text class="date">{{item.dateText}}</text>

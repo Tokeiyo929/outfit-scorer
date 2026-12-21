@@ -85,6 +85,17 @@ Page({
     }
   },
 
+  // 点图看大图：原生画廊，左右滑看全部收藏
+  previewItem(e) {
+    const id = e.currentTarget.dataset.id;
+    const rec = this.data.list.find((r) => String(r.id) === String(id));
+    if (!rec || !rec.photo_url) return;
+    wx.previewImage({
+      current: rec.photo_url,
+      urls: this.data.list.filter((r) => r.photo_url).map((r) => r.photo_url),
+    });
+  },
+
   // ---------------- 长按操作 ----------------
   itemLongPress(e) {
     const id = e.currentTarget.dataset.id;
