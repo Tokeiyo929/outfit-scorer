@@ -266,6 +266,11 @@
           <view wx:else class="reco-shoes-thumb" style="background: {{item.shoes.hex}};"></view>
           <text class="reco-shoes-text">👟 配 {{item.shoes.label}}{{item.shoes.type ? '（' + item.shoes.type + '）' : ''}}</text>
         </view>
+        <view wx:if="{{item.coat}}" class="reco-shoes">
+          <image wx:if="{{item.coat.photo_url}}" class="reco-shoes-thumb" src="{{item.coat.photo_url}}" mode="aspectFill" />
+          <view wx:else class="reco-shoes-thumb" style="background: {{item.coat.hex}};"></view>
+          <text class="reco-shoes-text">🧥 加 {{item.coat.label}}{{item.coat.type ? '（' + item.coat.type + '）' : ''}}</text>
+        </view>
         <button class="btn-main reco-use" bindtap="useReco" data-key="{{item.key}}">采用这套</button>
       </view>
     </scroll-view>

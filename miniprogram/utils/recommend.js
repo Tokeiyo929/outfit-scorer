@@ -84,7 +84,7 @@ function reasonOf(pair, feels) {
 /* items：/api/items 列表；feels：体感温度（无天气传 null）；round：换一批的轮次
    history：可选，最近穿搭记录（用于组合雷点/均分降权加权） */
 function recommend(items, feels, round, history) {
-  const tops = [], bottoms = [], shoes = [];
+  const tops = [], bottoms = [], shoes = [], coats = [];
   for (const it of items || []) {
     const rec = {
       id: it.id,
@@ -100,12 +100,16 @@ function recommend(items, feels, round, history) {
     };
     if (it.category === "裤子") bottoms.push(rec);
     else if (it.category === "鞋子") shoes.push(rec);
-    else if (it.category === "打底" || it.category === "毛衣" || it.category === "外套") tops.push(rec);
+    else if (it.category === "外套") { tops.push(rec); coats.push(rec); }
+    else if (it.category === "打底" || it.category === "毛衣") tops.push(rec);
   }
 
   const pairs = [];
   const hist = historyMap(history);
-  for (const t of tops) {
+  // 冷天（体感≤12°）外套去叠加建议位：有内搭（打底/毛衣）时上装位不用外套，没内搭才让外套占位
+  const innerTops = tops.filter((t) => t.category !== "外套");
+  const topPool = typeof feels === "number" && feels <= 12 && innerTops.length ? innerTops : tops;
+  for (const t of topPool) {
     for (const b of bottoms) {
       const res = t.hsl && b.hsl ? cm.pairHarmony(t.hsl, b.hsl) : null;
       const hp = historyPenalty(hist.get(`${t.id}_${b.id}`));
@@ -146,6 +150,23 @@ function recommend(items, feels, round, history) {
       if (sc > bestScore) { bestScore = sc; best = { label: sh.label, hex: sh.hex, photo_url: sh.photo_url, type }; }
     }
     if (best) pair.shoes = best;
+  }
+  // 外套建议：冷天（体感≤12°）且上装不是外套时，挑一件和上装最搭、少穿的外套叠加（只附加展示）
+  for (const pair of top4) {
+    if (typeof feels !== "number" || feels > 12 || pair.top.category === "外套") continue;
+    let best = null, bestScore = -1;
+    for (const co of coats) {
+      if (co.id === pair.top.id) continue;
+      let sc = co.like_level * 3 + wearBonus(co.wear_count);
+      let type = null;
+      if (co.hsl && pair.top.hsl) {
+        const res = cm.pairHarmony(pair.top.hsl, co.hsl);
+        if (res) { type = res.type; sc += HARMONY_BONUS[res.type]; }
+      }
+      sc += jitter(round * 15485863 + co.id * 17);
+      if (sc > bestScore) { bestScore = sc; best = { label: co.label, hex: co.hex, photo_url: co.photo_url, type }; }
+    }
+    if (best) pair.coat = best;
   }
   return top4;
 }
