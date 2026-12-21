@@ -115,6 +115,13 @@ Page({
     this.applyFilter();
   },
 
+  // 点「穿了N次」→ 跳历史页看这件单品的穿搭（catchtap 阻止触发卡片编辑）
+  goGarmentHistory(e) {
+    const { id, name, category, hex } = e.currentTarget.dataset;
+    wx.setStorageSync("historyGarmentFilter", { id, name, category, hex });
+    wx.switchTab({ url: "/pages/history/history" });
+  },
+
   // ---------------- 识色帮手 ----------------
   colorOfHsl(hsl) {
     return { name: cm.colorName(hsl.h, hsl.s, hsl.l), hex: cm.hexStr(hsl), hsl: cm.hslStr(hsl) };

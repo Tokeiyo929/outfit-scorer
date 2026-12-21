@@ -35,6 +35,12 @@ Page({
   },
 
   onShow() {
+    // 仓库页「穿了N次」跳过来：带上单品筛选
+    const pending = wx.getStorageSync("historyGarmentFilter");
+    if (pending && pending.id) {
+      wx.removeStorageSync("historyGarmentFilter");
+      this.setData({ garmentFilter: pending });
+    }
     this.loadHistory(true);
     this.loadStats();
   },
