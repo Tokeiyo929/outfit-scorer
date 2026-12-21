@@ -543,6 +543,24 @@
   margin-top: 16rpx;
 }
 
+/* 鞋子建议行 */
+.reco-shoes {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  margin-top: 14rpx;
+}
+.reco-shoes-thumb {
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 10rpx;
+  flex-shrink: 0;
+}
+.reco-shoes-text {
+  font-size: 20rpx;
+  color: #514d45;
+}
+
 /* 组合重复提示 */
 .pair-last {
   font-size: 24rpx;

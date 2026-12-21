@@ -84,7 +84,7 @@ function reasonOf(pair, feels) {
 /* items：/api/items 列表；feels：体感温度（无天气传 null）；round：换一批的轮次
    history：可选，最近穿搭记录（用于组合雷点/均分降权加权） */
 function recommend(items, feels, round, history) {
-  const tops = [], bottoms = [];
+  const tops = [], bottoms = [], shoes = [];
   for (const it of items || []) {
     const rec = {
       id: it.id,
@@ -99,6 +99,7 @@ function recommend(items, feels, round, history) {
       wear_count: it.wear_count || 0,
     };
     if (it.category === "裤子") bottoms.push(rec);
+    else if (it.category === "鞋子") shoes.push(rec);
     else if (it.category === "打底" || it.category === "毛衣" || it.category === "外套") tops.push(rec);
   }
 
@@ -130,7 +131,23 @@ function recommend(items, feels, round, history) {
     }
   }
   pairs.sort((a, b) => b.score - a.score);
-  return pairs.slice(0, 4);
+  const top4 = pairs.slice(0, 4);
+  // 鞋子建议：给每套挑一双和裤子配色最搭、又少穿的鞋（只附加展示，不占推荐位）
+  for (const pair of top4) {
+    let best = null, bestScore = -1;
+    for (const sh of shoes) {
+      let sc = sh.like_level * 3 + wearBonus(sh.wear_count);
+      let type = null;
+      if (sh.hsl && pair.bottom.hsl) {
+        const res = cm.pairHarmony(pair.bottom.hsl, sh.hsl);
+        if (res) { type = res.type; sc += HARMONY_BONUS[res.type]; }
+      }
+      sc += jitter(round * 104729 + sh.id * 13);
+      if (sc > bestScore) { bestScore = sc; best = { label: sh.label, hex: sh.hex, photo_url: sh.photo_url, type }; }
+    }
+    if (best) pair.shoes = best;
+  }
+  return top4;
 }
 
 module.exports = { recommend, parseHsl };

@@ -254,6 +254,11 @@
           <text wx:if="{{item.harmony}}" class="reco-tag" style="background: {{item.harmony.color}};">{{item.harmony.type}}</text>
           <text class="reco-reason" wx:for="{{item.reasons}}" wx:for-item="r" wx:key="*this">{{r}}</text>
         </view>
+        <view wx:if="{{item.shoes}}" class="reco-shoes">
+          <image wx:if="{{item.shoes.photo_url}}" class="reco-shoes-thumb" src="{{item.shoes.photo_url}}" mode="aspectFill" />
+          <view wx:else class="reco-shoes-thumb" style="background: {{item.shoes.hex}};"></view>
+          <text class="reco-shoes-text">👟 配 {{item.shoes.label}}{{item.shoes.type ? '（' + item.shoes.type + '）' : ''}}</text>
+        </view>
         <button class="btn-main reco-use" bindtap="useReco" data-key="{{item.key}}">采用这套</button>
       </view>
     </scroll-view>
