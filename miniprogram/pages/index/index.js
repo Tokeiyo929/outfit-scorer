@@ -70,6 +70,9 @@ Page({
 
     // 今日打卡状态（防重复打卡的轻提示）
     todayCount: 0,
+
+    // 最近 3 次穿搭（首页横滑条，checkToday 顺手带回来）
+    recent: [],
   },
 
   // 非渲染状态
@@ -127,7 +130,19 @@ Page({
       const resp = await api.listRecords(30);
       const n = resp.records.filter((r) => day(r.created_at) === day(now)).length;
       if (n !== this.data.todayCount) this.setData({ todayCount: n });
+      // 同一份数据顺手取最近 3 条，给首页「最近穿搭」横滑条
+      this.setData({
+        recent: resp.records.slice(0, 3).map((r) => ({
+          id: r.id,
+          photo_url: r.photo_url,
+          score: r.score,
+        })),
+      });
     } catch (e) { /* 静默 */ }
+  },
+
+  goHistory() {
+    wx.switchTab({ url: "/pages/history/history" });
   },
 
   // ---------------- 天气 ----------------
@@ -622,6 +637,7 @@ Page({
       this.pairRecords = null;
       this.recoItems = null;
       this.setData({ saveBusy: false, saveState: "已保存", todayCount: this.data.todayCount + 1 });
+      this.checkToday(); // 刷新防重复计数 + 最近穿搭条
     } catch (e) {
       this.setData({ saveBusy: false, saveState: "保存失败：" + e.message });
     }
