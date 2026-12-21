@@ -34,6 +34,35 @@ function jitter(seed) {
   return (x - Math.floor(x)) * 10;
 }
 
+// 历史信号：把最近记录按组合聚合（top_id_bottom_id → 均分/是否标过雷）
+// 穿过且被标雷、或均分低的组合少推，穿得开心的组合优先
+function historyMap(history) {
+  const map = new Map();
+  for (const r of history || []) {
+    if (!r || !Array.isArray(r.garments)) continue;
+    const top = r.garments.find((g) => (g.category || "打底") !== "裤子");
+    const bottom = r.garments.find((g) => (g.category || "") === "裤子");
+    if (!top || !bottom) continue;
+    const key = `${top.id}_${bottom.id}`;
+    const cur = map.get(key) || { n: 0, sum: 0, bad: false };
+    cur.n += 1;
+    cur.sum += Number(r.score) || 0;
+    cur.bad = cur.bad || !!r.top_bad || !!r.bottom_bad;
+    map.set(key, cur);
+  }
+  return map;
+}
+
+function historyPenalty(h) {
+  if (!h || !h.n) return { delta: 0, why: null };
+  const avg = h.sum / h.n;
+  if (h.bad) return { delta: -15, why: "这套穿出过雷点" };
+  if (avg < 60) return { delta: -12, why: `上次穿仅${Math.round(avg)}分` };
+  if (avg < 75) return { delta: -6, why: `上次穿${Math.round(avg)}分` };
+  if (avg >= 85) return { delta: 6, why: `上次穿打了${Math.round(avg)}分` };
+  return { delta: 0, why: null };
+}
+
 function reasonOf(pair, feels) {
   const rs = [];
   if (pair.harmony) rs.push(`${pair.harmony.type} · ${pair.harmony.desc}`);
@@ -43,8 +72,9 @@ function reasonOf(pair, feels) {
   return rs;
 }
 
-/* items：/api/items 列表；feels：体感温度（无天气传 null）；round：换一批的轮次 */
-function recommend(items, feels, round) {
+/* items：/api/items 列表；feels：体感温度（无天气传 null）；round：换一批的轮次
+   history：可选，最近穿搭记录（用于组合雷点/均分降权加权） */
+function recommend(items, feels, round, history) {
   const tops = [], bottoms = [];
   for (const it of items || []) {
     const rec = {
@@ -64,13 +94,16 @@ function recommend(items, feels, round) {
   }
 
   const pairs = [];
+  const hist = historyMap(history);
   for (const t of tops) {
     for (const b of bottoms) {
       const res = t.hsl && b.hsl ? cm.pairHarmony(t.hsl, b.hsl) : null;
+      const hp = historyPenalty(hist.get(`${t.id}_${b.id}`));
       const score = (res ? HARMONY_BONUS[res.type] : 8)
         + (t.like_level + b.like_level) * 4
         + wearBonus(t.wear_count) + wearBonus(b.wear_count)
         + weatherBonus(t.category, feels)
+        + hp.delta
         + jitter(round * 7919 + t.id * 31 + b.id * 7);
       const pair = {
         key: `${t.id}_${b.id}`,
@@ -80,6 +113,7 @@ function recommend(items, feels, round) {
         score: Math.round(score * 10) / 10,
       };
       pair.reasons = reasonOf(pair, feels);
+      if (hp.why) pair.reasons.push(hp.why);
       pairs.push(pair);
     }
   }

@@ -507,6 +507,10 @@ Page({
         const resp = await api.listItems(100);
         this.recoItems = resp.items;
       }
+      if (!this.pairRecords) {
+        const resp = await api.listRecords(50);
+        this.pairRecords = resp.records;
+      }
       this.buildReco();
     } catch (e) {
       if (this.data.recoOpen) this.setData({ recoBusy: false });
@@ -518,7 +522,7 @@ Page({
     const feels = this.data.weather && typeof this.data.weather.feels === "number" ? this.data.weather.feels : null;
     this.setData({
       recoBusy: false,
-      recoList: reco.recommend(this.recoItems, feels, this.data.recoRound),
+      recoList: reco.recommend(this.recoItems, feels, this.data.recoRound, this.pairRecords),
     });
   },
 
@@ -596,6 +600,9 @@ Page({
         ],
       };
       await api.saveRecord(photo, record);
+      // 新记录影响组合回顾与推荐，缓存失效下次重拉
+      this.pairRecords = null;
+      this.recoItems = null;
       this.setData({ saveBusy: false, saveState: "已保存" });
     } catch (e) {
       this.setData({ saveBusy: false, saveState: "保存失败：" + e.message });
