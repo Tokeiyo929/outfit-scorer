@@ -92,9 +92,10 @@ Page({
     }
   },
 
-  // 点榜单单品 → 只看它参与过的穿搭
+  // 点榜单/记录卡单品 → 只看它参与过的穿搭
   filterByGarment(e) {
     const { id, name, category, hex } = e.currentTarget.dataset;
+    if (!id) return; // 老记录没关联单品，不可点
     this.setData({ garmentFilter: { id, name, category, hex } });
     this.loadHistory(true);
   },
@@ -146,12 +147,22 @@ Page({
         busy: false,
         // 评分高在前；同分时新的在前
         records: recs
-          .map((r) => ({
-            ...r,
-            dateText: api.dateText(r.created_at),
-            // 三档配色：0-33 红、34-66 黄、67-100 绿
-            scoreLevel: r.score <= 33 ? 0 : (r.score <= 66 ? 1 : 2),
-          }))
+          .map((r) => {
+            // 关联单品 id：记录卡点名字跳该单品的穿搭历史
+            const gs = Array.isArray(r.garments) ? r.garments : [];
+            const tg = gs.find((g) => (g.category || "打底") !== "裤子") || {};
+            const bg = gs.find((g) => (g.category || "") === "裤子") || {};
+            return {
+              ...r,
+              dateText: api.dateText(r.created_at),
+              // 三档配色：0-33 红、34-66 黄、67-100 绿
+              scoreLevel: r.score <= 33 ? 0 : (r.score <= 66 ? 1 : 2),
+              topId: tg.id || 0,
+              topCat: tg.category || "上衣",
+              bottomId: bg.id || 0,
+              bottomCat: bg.category || "裤子",
+            };
+          })
           .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)),
       });
     } catch (e) {

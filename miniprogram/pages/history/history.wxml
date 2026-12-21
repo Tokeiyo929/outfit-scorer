@@ -107,12 +107,16 @@
       <view class="info">
         <view class="pair-line">
           <view class="dot" style="background: {{item.top.hex}};" />
-          <text class="pair-name">{{item.top.name}}</text>
+          <text class="pair-name" bindtap="filterByGarment" data-id="{{item.topId}}"
+                data-name="{{item.top.name}}" data-category="{{item.topCat}}"
+                data-hex="{{item.top.hex}}">{{item.top.name}}{{item.topId ? ' ›' : ''}}</text>
           <text wx:if="{{item.top_bad}}" class="mark bad-mark">雷</text>
           <text wx:if="{{item.top_like}}" class="mark like-mark">喜</text>
           <text class="pair-x">×</text>
           <view class="dot" style="background: {{item.bottom.hex}};" />
-          <text class="pair-name">{{item.bottom.name}}</text>
+          <text class="pair-name" bindtap="filterByGarment" data-id="{{item.bottomId}}"
+                data-name="{{item.bottom.name}}" data-category="{{item.bottomCat}}"
+                data-hex="{{item.bottom.hex}}">{{item.bottom.name}}{{item.bottomId ? ' ›' : ''}}</text>
           <text wx:if="{{item.bottom_bad}}" class="mark bad-mark">雷</text>
           <text wx:if="{{item.bottom_like}}" class="mark like-mark">喜</text>
         </view>
