@@ -570,6 +570,7 @@ async function signItems(env, rows) {
       note: r.note || "",
       wear_count: Number(r.wear_count || 0),
     };
+    if (r.last_worn_at) out.last_worn_at = r.last_worn_at;
     if (r.photo_key) out.photo_url = await cosSignedUrl(env, r.photo_key);
     return out;
   }));
@@ -580,7 +581,9 @@ async function listItems(env, url) {
   const offset = Math.max(Number(url.searchParams.get("offset")) || 0, 0);
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
-  const rows = await sql`SELECT g.*, COUNT(og.outfit_id)::int AS wear_count
+  const rows = await sql`SELECT g.*, COUNT(og.outfit_id)::int AS wear_count,
+    (SELECT MAX(o.created_at) FROM outfit_garments og2 JOIN outfits o ON o.id = og2.outfit_id
+      WHERE og2.garment_id = g.id) AS last_worn_at
     FROM garments g LEFT JOIN outfit_garments og ON og.garment_id = g.id
     GROUP BY g.id
     ORDER BY g.like_level DESC, g.created_at DESC, g.id DESC

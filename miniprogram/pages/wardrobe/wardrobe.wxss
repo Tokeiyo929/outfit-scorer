@@ -136,6 +136,11 @@
   white-space: nowrap;
 }
 
+.idle {
+  font-size: 20rpx;
+  color: #b07b3a;
+}
+
 /* ---------- 悬浮添加按钮 ---------- */
 .fab {
   position: fixed;

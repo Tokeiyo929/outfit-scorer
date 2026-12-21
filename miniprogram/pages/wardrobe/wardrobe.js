@@ -9,6 +9,16 @@ const api = require("../../utils/api");
 const LIKE_LABELS = ["偏喜欢", "很喜欢", "超喜欢"];
 const LIKE_COLORS = ["#6aa84f", "#3a9e5f", "#1f7a45"];
 
+// 闲置提醒：最近 30 天没穿（从没穿过的按加入时间算）才提示
+function idleText(r) {
+  const base = r.last_worn_at || r.created_at;
+  if (!base) return "";
+  const t = new Date(base).getTime();
+  if (isNaN(t)) return "";
+  const days = Math.floor((Date.now() - t) / 86400000);
+  return days >= 30 ? days + "天没穿" : "";
+}
+
 // 单品分类
 const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子"];
 
@@ -101,6 +111,7 @@ Page({
             label: LIKE_LABELS[r.like_level] || LIKE_LABELS[0],
             color: LIKE_COLORS[r.like_level] || LIKE_COLORS[0],
           },
+          idle: idleText(r),
         })),
       });
       this.applyFilter();
