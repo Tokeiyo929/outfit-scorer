@@ -12,6 +12,7 @@ Page({
     // 统计仪表盘（连穿/月度/均分/单品榜）
     stats: null,
     calCells: [], // 本月打卡月历格子
+    sparkBars: [], // 最近 20 次打卡分数迷你条
     statsError: "",
 
     // 榜单点击后的单品筛选
@@ -129,6 +130,12 @@ Page({
       this.setData({
         stats: { ...s, trendUp: s.prior_avg > 0 ? s.recent_avg >= s.prior_avg : null },
         calCells: this.buildCalendar(s.month_days_list),
+        // 分数趋势迷你条：高度按分数占比，三档配色与记录卡徽章一致
+        sparkBars: (s.recent_scores || []).map((r) => ({
+          h: Math.max(8, Math.round((r.score / 100) * 100)),
+          lv: r.score <= 33 ? 0 : (r.score <= 66 ? 1 : 2),
+          tip: `${r.d} 打了${r.score}分`,
+        })),
         statsError: "",
       });
     } catch (e) {

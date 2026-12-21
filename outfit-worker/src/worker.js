@@ -442,6 +442,12 @@ async function getStats(env) {
     COALESCE(AVG(score) FILTER (WHERE created_at >= now() - interval '30 days' AND created_at < now() - interval '7 days'), 0)::float AS prior
     FROM outfits`;
 
+  // 分数趋势迷你图：最近 20 次打卡的分数（时间正序，前端画条形）
+  const recentScores = await sql`SELECT score,
+    to_char((created_at AT TIME ZONE 'Asia/Shanghai')::date, 'MM-DD') AS d
+    FROM outfits ORDER BY created_at DESC LIMIT 20`;
+  recentScores.reverse();
+
   // 本月月报：均分 + 最高分一套（一套一行的 DISTINCT ON 取当月最佳）
   const monthBest = await sql`SELECT score, comment,
     to_char((created_at AT TIME ZONE 'Asia/Shanghai')::date, 'MM-DD') AS d
@@ -555,6 +561,8 @@ async function getStats(env) {
     streak,
     recent_avg: Math.round(Number(tr.recent || 0)),
     prior_avg: Math.round(Number(tr.prior || 0)),
+    // 最近 20 次打卡分数（旧→新），历史页画迷你趋势条
+    recent_scores: recentScores.map(r => ({ d: r.d, score: Number(r.score) })),
     month_avg: Math.round(Number((monthAgg[0] || {}).m_avg || 0)),
     month_days: Number((monthAgg[0] || {}).m_days || 0),
     month_best: monthBest[0] ? { score: Number(monthBest[0].score), date: monthBest[0].d, comment: monthBest[0].comment || "" } : null,

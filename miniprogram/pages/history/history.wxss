@@ -338,6 +338,43 @@
   text-align: center;
 }
 
+/* 分数趋势迷你条：底部对齐的柱子，红黄绿同记录卡徽章 */
+.spark {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 6rpx;
+  height: 120rpx;
+  margin-top: 16rpx;
+  padding: 0 4rpx 34rpx;
+}
+.spark-col {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 4rpx 4rpx 0 0;
+  overflow: hidden;
+  background: transparent;
+}
+.spark-bar {
+  width: 100%;
+  min-height: 8rpx;
+  border-radius: 4rpx 4rpx 0 0;
+}
+.spark-bar.lv0 { background: rgba(213, 68, 46, 0.75); }
+.spark-bar.lv1 { background: rgba(223, 160, 38, 0.75); }
+.spark-bar.lv2 { background: rgba(58, 158, 95, 0.75); }
+.spark-cap {
+  position: absolute;
+  left: 4rpx;
+  right: 4rpx;
+  bottom: 8rpx;
+  text-align: center;
+  font-size: 20rpx;
+  color: #b3afa7;
+}
+
 /* 年度穿搭报告卡（Spotify Wrapped 式） */
 .year-card {
   margin-bottom: 20rpx;
