@@ -80,6 +80,13 @@ function badPenalty(n) {
   return -6;
 }
 
+// 单品喜欢加权：历史里标过「♥ 喜欢」的件轻幅加分（封顶，别盖过雷点）
+function likeBonus(n) {
+  if (!n) return 0;
+  if (n >= 2) return 8;
+  return 4;
+}
+
 function reasonOf(pair, feels) {
   const rs = [];
   if (pair.harmony) rs.push(`${pair.harmony.type} · ${pair.harmony.desc}`);
@@ -91,8 +98,10 @@ function reasonOf(pair, feels) {
 
 /* items：/api/items 列表；feels：体感温度（无天气传 null）；round：换一批的轮次
    history：可选，最近穿搭记录（用于组合雷点/均分降权加权）
-   badCounts：可选，{单品id: 被嫌弃次数}，单品级降权 */
-function recommend(items, feels, round, history, badCounts) {
+   marks：可选，{bad:{单品id:被嫌弃次数}, like:{单品id:被喜欢次数}}，单品级加权 */
+function recommend(items, feels, round, history, marks) {
+  const badCounts = (marks && marks.bad) || null;
+  const likeCounts = (marks && marks.like) || null;
   const tops = [], bottoms = [], shoes = [], coats = [];
   for (const it of items || []) {
     const rec = {
@@ -124,12 +133,13 @@ function recommend(items, feels, round, history, badCounts) {
       const hp = historyPenalty(hist.get(`${t.id}_${b.id}`));
       const lastWornDays = daysSince(hist.get(`${t.id}_${b.id}`) && hist.get(`${t.id}_${b.id}`).lastAt);
       const badN = ((badCounts && badCounts[t.id]) || 0) + ((badCounts && badCounts[b.id]) || 0);
+      const likeN = ((likeCounts && likeCounts[t.id]) || 0) + ((likeCounts && likeCounts[b.id]) || 0);
       const score = (res ? HARMONY_BONUS[res.type] : 8)
         + (t.like_level + b.like_level) * 4
         + wearBonus(t.wear_count) + wearBonus(b.wear_count)
         + weatherBonus(t.category, feels)
         + hp.delta
-        + badPenalty(badN)
+        + badPenalty(badN) + likeBonus(likeN)
         + jitter(round * 7919 + t.id * 31 + b.id * 7);
       const pair = {
         key: `${t.id}_${b.id}`,
@@ -141,6 +151,7 @@ function recommend(items, feels, round, history, badCounts) {
       pair.reasons = reasonOf(pair, feels);
       if (hp.why) pair.reasons.push(hp.why);
       if (badN > 0) pair.reasons.push(`有单品被嫌弃过${badN}次，慎选`);
+      if (likeN > 0 && badN === 0) pair.reasons.push("这套有你喜欢的单品");
       if (lastWornDays !== null && lastWornDays <= 14) pair.reasons.push(`${lastWornDays}天前刚穿过`);
       pair.lastWornDays = lastWornDays;
       pairs.push(pair);
