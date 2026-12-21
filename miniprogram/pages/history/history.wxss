@@ -337,6 +337,49 @@
   color: #8a867e;
   text-align: center;
 }
+
+/* 本月打卡月历：周一开头 7 列，打卡日绿块，今天描边 */
+.cal {
+  margin-top: 18rpx;
+}
+.cal-week {
+  display: flex;
+  margin-bottom: 6rpx;
+}
+.cal-w {
+  flex: 1;
+  text-align: center;
+  font-size: 20rpx;
+  color: #b3afa7;
+}
+.cal-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cal-cell {
+  width: 14.28%;
+  box-sizing: border-box;
+  text-align: center;
+  font-size: 20rpx;
+  color: #8a867e;
+  padding: 8rpx 0;
+  border-radius: 8rpx;
+}
+.cal-cell.empty {
+  visibility: hidden;
+}
+.cal-cell.on {
+  background: #3a9e5f;
+  color: #fff;
+  font-weight: 600;
+}
+.cal-cell.today {
+  border: 2rpx solid #e8613c;
+  color: #e8613c;
+}
+.cal-cell.on.today {
+  color: #fff;
+}
 .rank-block {
   margin-top: 18rpx;
 }

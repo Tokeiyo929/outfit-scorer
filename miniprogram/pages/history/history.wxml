@@ -21,6 +21,17 @@
     <text wx:if="{{stats.bad_top || stats.bad_bottom}}" class="stat-trend">⚡ 雷点 {{stats.bad_top + stats.bad_bottom}} 次：上衣 {{stats.bad_top}} · 裤子 {{stats.bad_bottom}}，踩雷位少穿</text>
     <text wx:if="{{stats.month_days}}" class="stat-trend">📅 本月 {{stats.month_days}} 天打卡，均分 {{stats.month_avg}}{{stats.month_best ? '，最高一套 ' + stats.month_best.score + ' 分（' + stats.month_best.date + (stats.month_best.comment ? ' ' + stats.month_best.comment : '') + '）' : ''}}</text>
 
+    <!-- 本月打卡月历：周一开头，打卡日高亮，今天描边 -->
+    <view class="cal">
+      <view class="cal-week">
+        <text class="cal-w" wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this">{{item}}</text>
+      </view>
+      <view class="cal-grid">
+        <view wx:for="{{calCells}}" wx:key="index"
+              class="cal-cell {{item.empty ? 'empty' : ''}} {{item.on ? 'on' : ''}} {{item.today ? 'today' : ''}}">{{item.d || ''}}</view>
+      </view>
+    </view>
+
     <view class="rank-block" wx:if="{{stats.bad.length}}">
       <text class="rank-title">⚠️ 常被嫌弃</text>
       <scroll-view scroll-x class="rank-scroll">

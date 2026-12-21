@@ -11,6 +11,7 @@ Page({
 
     // 统计仪表盘（连穿/月度/均分/单品榜）
     stats: null,
+    calCells: [], // 本月打卡月历格子
     statsError: "",
 
     // 榜单点击后的单品筛选
@@ -87,12 +88,30 @@ Page({
   },
 
   // ---------------- 统计仪表盘 ----------------
+  // 本月打卡月历：按当月日历生成格子，打卡日高亮，今天描边
+  buildCalendar(monthDaysList) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // 周一开头：0=周一
+    const dim = new Date(y, m + 1, 0).getDate();
+    const set = new Set(monthDaysList || []);
+    const cells = [];
+    for (let i = 0; i < firstDow; i++) cells.push({ empty: true });
+    for (let d = 1; d <= dim; d++) {
+      const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      cells.push({ d, on: set.has(key), today: d === now.getDate() });
+    }
+    return cells;
+  },
+
   async loadStats() {
     try {
       const s = await api.getStats();
       // 趋势：有前 30 天数据才算涨跌，否则不显示方向
       this.setData({
         stats: { ...s, trendUp: s.prior_avg > 0 ? s.recent_avg >= s.prior_avg : null },
+        calCells: this.buildCalendar(s.month_days_list),
         statsError: "",
       });
     } catch (e) {

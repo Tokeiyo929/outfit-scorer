@@ -451,6 +451,9 @@ async function getStats(env) {
   const monthAgg = await sql`SELECT COALESCE(AVG(score), 0)::float AS m_avg,
     COUNT(DISTINCT (created_at AT TIME ZONE 'Asia/Shanghai')::date)::int AS m_days
     FROM outfits WHERE created_at >= date_trunc('month', now())`;
+  // 本月打卡过的日期（北京时间），前端画打卡月历
+  const monthDays = await sql`SELECT to_char((created_at AT TIME ZONE 'Asia/Shanghai')::date, 'YYYY-MM-DD') AS d
+    FROM outfits WHERE created_at >= date_trunc('month', now()) GROUP BY 1`;
 
   // 最常穿：穿着次数 + 该单品参与穿搭的平均分
   const top = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
@@ -529,6 +532,7 @@ async function getStats(env) {
     month_avg: Math.round(Number((monthAgg[0] || {}).m_avg || 0)),
     month_days: Number((monthAgg[0] || {}).m_days || 0),
     month_best: monthBest[0] ? { score: Number(monthBest[0].score), date: monthBest[0].d, comment: monthBest[0].comment || "" } : null,
+    month_days_list: monthDays.map(r => r.d),
     top: top.map(mapBrief),
     idle: idle.map(mapBrief),
     bad: badRank.map(r => ({
