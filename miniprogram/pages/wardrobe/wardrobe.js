@@ -18,6 +18,14 @@ function idleText(r) {
   const days = Math.floor((Date.now() - t) / 86400000);
   return days >= 30 ? days + "天没穿" : "";
 }
+// 闲置分级：≥60 天算重灾（红），≥30 天只是提醒（橙）
+function idleHot(r) {
+  const base = r.last_worn_at || r.created_at;
+  if (!base) return false;
+  const t = new Date(base).getTime();
+  if (isNaN(t)) return false;
+  return Math.floor((Date.now() - t) / 86400000) >= 60;
+}
 
 // 单品分类
 const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子"];
@@ -112,6 +120,7 @@ Page({
             color: LIKE_COLORS[r.like_level] || LIKE_COLORS[0],
           },
           idle: idleText(r),
+          idleHot: idleHot(r),
         })),
       });
       this.applyFilter();

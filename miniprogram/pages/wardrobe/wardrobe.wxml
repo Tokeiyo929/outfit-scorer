@@ -44,7 +44,7 @@
         <text wx:if="{{item.wear_count}}" class="wear" catchtap="goGarmentHistory"
               data-id="{{item.id}}" data-name="{{item.displayName}}"
               data-category="{{item.category}}" data-hex="{{item.color.hex}}">穿了{{item.wear_count}}次 ›</text>
-        <text wx:if="{{item.idle}}" class="idle" catchtap="goGarmentHistory"
+        <text wx:if="{{item.idle}}" class="idle {{item.idleHot ? 'idle-hot' : ''}}" catchtap="goGarmentHistory"
               data-id="{{item.id}}" data-name="{{item.displayName}}"
               data-category="{{item.category}}" data-hex="{{item.color.hex}}">⏳ {{item.idle}} ›</text>
         <text wx:if="{{item.location}}" class="loc">📍 {{item.location}}</text>

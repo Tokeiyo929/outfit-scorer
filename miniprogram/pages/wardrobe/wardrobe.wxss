@@ -140,6 +140,11 @@
   font-size: 20rpx;
   color: #b07b3a;
 }
+/* ≥60 天没穿：红色重灾提示 */
+.idle.idle-hot {
+  color: #c0453a;
+  font-weight: 600;
+}
 
 /* ---------- 悬浮添加按钮 ---------- */
 .fab {
