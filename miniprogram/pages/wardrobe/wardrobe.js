@@ -124,9 +124,12 @@ Page({
   applyFilter() {
     const f = this.data.catFilter;
     const filtered = f === "全部" ? this.data.list.slice() : this.data.list.filter((r) => (r.category || "打底") === f);
-    // 常穿优先：穿次多在前，同次数新加入的在前；新加入优先：按创建时间新的在前
+    // 常穿优先：穿次多在前，同次数新加入的在前；新加入优先：按创建时间新的在前；
+    // 闲置优先：最久没穿的在前（没穿过的按加入时间算）
     if (this.data.sortMode === "worn") {
       filtered.sort((a, b) => (b.wear_count || 0) - (a.wear_count || 0) || String(b.created_at).localeCompare(String(a.created_at)));
+    } else if (this.data.sortMode === "idle") {
+      filtered.sort((a, b) => String(a.last_worn_at || a.created_at).localeCompare(String(b.last_worn_at || b.created_at)));
     } else {
       filtered.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
     }
@@ -139,8 +142,9 @@ Page({
   },
 
   toggleSort() {
-    const mode = this.data.sortMode === "worn" ? "new" : "worn";
-    this.setData({ sortMode: mode, sortLabel: mode === "worn" ? "常穿优先" : "新加入优先" });
+    const LABELS = { worn: "常穿优先", new: "新加入优先", idle: "闲置优先" };
+    const mode = { worn: "new", new: "idle", idle: "worn" }[this.data.sortMode] || "worn";
+    this.setData({ sortMode: mode, sortLabel: LABELS[mode] });
     this.applyFilter();
   },
 
