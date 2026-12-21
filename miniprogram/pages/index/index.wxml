@@ -25,6 +25,11 @@
     </view>
   </view>
 
+  <!-- 今日已打卡提示 -->
+  <view wx:if="{{todayCount}}" class="today-done">
+    <text>✅ 今天已打卡 {{todayCount}} 套，再穿一套也行</text>
+  </view>
+
   <!-- 选拍照/相册 -->
   <view class="card" wx:if="{{stage === 'pick'}}">
     <button class="btn-main pick-btn" bindtap="chooseCamera">📷 拍照</button>

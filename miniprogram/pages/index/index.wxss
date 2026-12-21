@@ -557,3 +557,14 @@
   border-radius: 10rpx;
   padding: 6rpx 14rpx;
 }
+
+/* 今日已打卡提示 */
+.today-done {
+  margin: 0 24rpx 16rpx;
+  background: #eef6ef;
+  border: 1rpx solid #cfe6d4;
+  color: #3a9e5f;
+  font-size: 24rpx;
+  border-radius: 12rpx;
+  padding: 14rpx 20rpx;
+}

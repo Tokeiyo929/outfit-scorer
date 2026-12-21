@@ -67,6 +67,9 @@ Page({
     recoBusy: false,
     recoList: [],   // { key, top, bottom, harmony, reasons, score }
     recoRound: 0,
+
+    // 今日打卡状态（防重复打卡的轻提示）
+    todayCount: 0,
   },
 
   // 非渲染状态
@@ -110,6 +113,21 @@ Page({
       return;
     }
     this.loadWeather();
+    this.checkToday(); // 静默查今天打过几套，防重复打卡
+  },
+
+  // 今天已打卡几套：拉最近 30 条按本地日期数；失败静默（只是提示，不阻塞）
+  async checkToday() {
+    try {
+      const now = new Date();
+      const day = (t) => {
+        const d = new Date(t);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      };
+      const resp = await api.listRecords(30);
+      const n = resp.records.filter((r) => day(r.created_at) === day(now)).length;
+      if (n !== this.data.todayCount) this.setData({ todayCount: n });
+    } catch (e) { /* 静默 */ }
   },
 
   // ---------------- 天气 ----------------
@@ -603,7 +621,7 @@ Page({
       // 新记录影响组合回顾与推荐，缓存失效下次重拉
       this.pairRecords = null;
       this.recoItems = null;
-      this.setData({ saveBusy: false, saveState: "已保存" });
+      this.setData({ saveBusy: false, saveState: "已保存", todayCount: this.data.todayCount + 1 });
     } catch (e) {
       this.setData({ saveBusy: false, saveState: "保存失败：" + e.message });
     }
