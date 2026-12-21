@@ -46,6 +46,7 @@ Page({
     harmony: null,    // {type, desc, color} 上/下装配色分析
     topGarment: null,    // 关联的单品 {id, name, category, color}
     bottomGarment: null,
+    pairLast: "",        // 这套组合上次穿过的时间提示，空=没有重复
 
     // 单品选择浮层
     garmentPickerOpen: false,
@@ -273,6 +274,7 @@ Page({
       topGarment: null, bottomGarment: null,
       pickMode: "top", score: 70, comment: "",
       saveState: "", boundary: 0.52,
+      pairLast: "",
     });
   },
 
@@ -312,6 +314,7 @@ Page({
         saveState: "", topBad: false, bottomBad: false,
         topLike: false, bottomLike: false, harmony: null,
         topGarment: null, bottomGarment: null,
+        pairLast: "",
       });
     } catch (e) {
       wx.hideLoading();
@@ -467,6 +470,27 @@ Page({
       garmentPickerOpen: false,
       [this.data.garmentPickerSlot === "bottom" ? "bottomGarment" : "topGarment"]: garment,
     });
+    this.checkPairHistory();
+  },
+
+  // 选完两件单品后查历史：这套组合最近什么时候穿过
+  async checkPairHistory() {
+    const { topGarment, bottomGarment } = this.data;
+    if (!topGarment || !bottomGarment) { this.setData({ pairLast: "" }); return; }
+    try {
+      if (!this.pairRecords) {
+        const resp = await api.listRecords(50);
+        this.pairRecords = resp.records;
+      }
+      const sameId = (g, garment) => (g || []).some((x) => String(x.id) === String(garment.id));
+      const hit = this.pairRecords
+        .filter((r) => sameId(r.garments, topGarment) && sameId(r.garments, bottomGarment))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+      if (!hit) { this.setData({ pairLast: "" }); return; }
+      const days = Math.floor((Date.now() - new Date(hit.created_at).getTime()) / 86400000);
+      const when = api.dateText(hit.created_at);
+      this.setData({ pairLast: days <= 14 ? `这套组合刚在 ${when} 穿过` : `这套组合上次 ${when} 穿过` });
+    } catch (e) { /* 历史查不到不影响保存 */ }
   },
 
   goWardrobe() {
@@ -523,6 +547,7 @@ Page({
       topGarment: toGarment(pair.top),
       bottomGarment: toGarment(pair.bottom),
     });
+    this.checkPairHistory();
     wx.showToast({ title: "已采用，按推荐拍照吧", icon: "none" });
   },
 

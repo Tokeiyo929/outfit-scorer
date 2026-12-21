@@ -538,3 +538,13 @@
 .reco-use {
   margin-top: 16rpx;
 }
+
+/* 组合重复提示 */
+.pair-last {
+  font-size: 24rpx;
+  color: #b07b3a;
+  background: #f7efe2;
+  border-radius: 12rpx;
+  padding: 12rpx 18rpx;
+  margin-top: 6rpx;
+}

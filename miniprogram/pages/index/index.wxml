@@ -141,6 +141,8 @@
         <text class="chip {{bottomGarment ? 'on garment' : 'need'}}" bindtap="openGarmentPicker" data-slot="bottom">{{bottomGarment ? (bottomGarment.name || bottomGarment.color.name) : '裤子 · 选'}}</text>
       </view>
 
+      <text wx:if="{{pairLast}}" class="pair-last">🔁 {{pairLast}}</text>
+
       <view class="score-row">
         <view class="score-ring">
           <text class="score-num">{{score}}</text>
