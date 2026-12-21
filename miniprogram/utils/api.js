@@ -2,13 +2,13 @@
 // 国内直连自定义域（workers.dev 整域被墙，弃用）
 const BASE = "https://outfit.tuqingyu.xyz";
 
-function request(method, path, body) {
+function request(method, path, body, timeout = 30000) {
   return new Promise((resolve, reject) => {
     wx.request({
       url: BASE + path,
       method,
       data: body,
-      timeout: 30000,
+      timeout,
       header: body ? { "Content-Type": "application/json" } : {},
       success(res) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -78,7 +78,7 @@ function deleteItem(id) {
   return request("DELETE", `/api/items/${id}`);
 }
 
-// ---------------- AI 试穿（阿里云百炼 aitryon-plus） ----------------
+// ---------------- AI 试穿（阿里云 Aidge AiTryOn，同步出图） ----------------
 function tryonPersonGet() {
   return request("GET", `/api/tryons/person`);
 }
@@ -88,8 +88,9 @@ function tryonPersonPut(photo) {
 }
 
 // personPhoto 可选：空串表示复用已存的默认身材照
+// 同步生图后端最长等约 55s，这里放宽到 70s
 function tryonCreate(garmentId, personPhoto) {
-  return request("POST", `/api/tryons`, { garment_id: garmentId, person_photo: personPhoto });
+  return request("POST", `/api/tryons`, { garment_id: garmentId, person_photo: personPhoto }, 70000);
 }
 
 function tryonGet(id) {

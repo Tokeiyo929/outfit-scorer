@@ -22,7 +22,7 @@
   <view class="card">
     <view class="sec-title">选一件衣服</view>
     <view wx:if="{{!items.length}}" class="state">
-      <text class="state-text">上衣和裤子类还没有单品</text>
+      <text class="state-text">仓库还没有单品</text>
       <text class="state-hint">先去仓库收几件</text>
     </view>
     <scroll-view wx:else scroll-x class="garment-bar" enhanced show-scrollbar="{{false}}">
@@ -68,7 +68,7 @@
             bindtap="previewRecord" data-url="{{item.photoUrl}}">
         <image class="rec-pic" src="{{item.photoUrl}}" mode="aspectFill" lazy-load />
         <text class="rec-name">{{item.name}}</text>
-        <view class="rec-badge">{{item.slot}}</view>
+        <view class="rec-badge" wx:if="{{item.slot}}">{{item.slot}}</view>
       </view>
     </view>
   </view>

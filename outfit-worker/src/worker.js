@@ -142,7 +142,7 @@ function ensureSchema(sql) {
       )`;
       await sql`CREATE INDEX IF NOT EXISTS outfit_inspirations_created_idx ON outfit_inspirations (created_at DESC)`;
 
-      // AI 试穿记录（阿里云百炼 aitryon-plus 异步任务，结果图转存 COS）
+      // AI 试穿记录（阿里云 Aidge AiTryOn 同步接口，结果图转存 COS；task_id 列为异步版遗留，不再使用）
       await sql`CREATE TABLE IF NOT EXISTS outfit_tryons (
         id BIGSERIAL PRIMARY KEY,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -239,70 +239,106 @@ async function cosDeleteObject(env, key) {
   return res.ok;
 }
 
-/* ---------------- AI 试穿（阿里云百炼 aitryon-plus） ---------------- */
-/* 上装类映射 top_garment_url，裤子映射 bottom_garment_url；鞋子/袜子/配饰不支持 */
-const TRYON_TOP_CATEGORIES = ["打底", "毛衣", "外套", "内着"];
-const TRYON_BOTTOM_CATEGORIES = ["裤子"];
+/* ---------------- AI 试穿（阿里云 Aidge 电商经营助手 AiTryOn，同步接口） ---------------- */
+/* Aidge 支持 14 个服装配饰品类且不传 ClothType 时自动识别，所以衣柜全品类都能试 */
+const AIDGE_HOST = "https://aidge.cn-beijing.aliyuncs.com";
+const AIDGE_VERSION = "2026-04-28";
 
 function tryonSlotOf(category) {
-  if (TRYON_TOP_CATEGORIES.includes(category)) return "top";
-  if (TRYON_BOTTOM_CATEGORIES.includes(category)) return "bottom";
+  // 仅用于记录显示：上衣类/裤子/其他
+  if (["打底", "毛衣", "外套", "内着"].includes(category)) return "top";
+  if (category === "裤子") return "bottom";
   return "";
 }
 
-/* DashScope 统一外呼：Bearer key 认证，30s 超时；响应 JSON 解析失败时带上原文 */
-async function dashscopeFetch(env, path, init) {
-  const key = env.DASHSCOPE_API_KEY;
-  if (!key) throw new Error("试穿服务未配置：缺少 DASHSCOPE_API_KEY");
+/* RFC3986 百分号编码（阿里云 POP 签名要求：~ ! 不编码） */
+function popEncode(s) {
+  return encodeURIComponent(String(s)).replace(
+    /[!'()*]/g,
+    c => "%" + c.charCodeAt(0).toString(16).toUpperCase()
+  );
+}
+
+/* 组装一次 Aidge RPC 请求的认证参数。
+   官方鉴权只有一种：RAM 用户 AccessKey 的 POP ACS1 HMAC-SHA1 签名（不支持 Bearer API Key） */
+async function aidgeAuthParams(env, bizParams) {
+  const biz = { ...bizParams };
+  if (env.AIDGE_ACCESS_KEY_ID && env.AIDGE_ACCESS_KEY_SECRET) {
+    // POP RPC 签名：公共参数 + 业务参数按 key 排序拼接，HMAC-SHA1(secret + "&")
+    biz.Format = "JSON";
+    biz.AccessKeyId = env.AIDGE_ACCESS_KEY_ID;
+    biz.SignatureMethod = "HMAC-SHA1";
+    biz.SignatureVersion = "1.0";
+    biz.SignatureNonce = crypto.randomUUID().replace(/-/g, "");
+    biz.Timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+    const canonical = Object.keys(biz).sort().map(k => popEncode(k) + "=" + popEncode(biz[k])).join("&");
+    const toSign = "POST&%2F&" + popEncode(canonical);
+    const key = await crypto.subtle.importKey(
+      "raw", new TextEncoder().encode(env.AIDGE_ACCESS_KEY_SECRET + "&"),
+      { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
+    );
+    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(toSign));
+    biz.Signature = btoa(String.fromCharCode(...new Uint8Array(sig)));
+  }
+  return biz;
+}
+
+/* Aidge 统一外呼：同步生图最长 55s；响应非 JSON / Success=false 都带上原文报错 */
+async function aidgeCall(env, bizParams) {
+  const params = await aidgeAuthParams(env, {
+    Action: "AiTryOn", Version: AIDGE_VERSION,
+    // RPC 公共参数两种认证都必带（Bearer 也不例外，缺了网关直接 MissingTimestamp）
+    Timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    SignatureNonce: crypto.randomUUID().replace(/-/g, ""),
+    ...bizParams,
+  });
+  const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+  if (!(env.AIDGE_ACCESS_KEY_ID && env.AIDGE_ACCESS_KEY_SECRET)) {
+    throw new Error("试穿服务未配置：请先在 outfit-worker 配置 RAM AccessKey（AIDGE_ACCESS_KEY_ID + AIDGE_ACCESS_KEY_SECRET）");
+  }
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
+  const timeout = setTimeout(() => controller.abort(), 55000);
   try {
-    const res = await fetch(`https://dashscope.aliyuncs.com${path}`, {
-      ...init,
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(init && init.headers) },
+    const res = await fetch(AIDGE_HOST + "/", {
+      method: "POST",
+      headers,
+      body: new URLSearchParams(params).toString(),
       signal: controller.signal,
     });
     const text = await res.text();
     let data = null;
     try { data = JSON.parse(text); } catch (e) { /* 非 JSON 也带上原文报错 */ }
-    if (!res.ok) {
-      const msg = (data && (data.message || data.code)) || text.slice(0, 200);
-      throw new Error(`DashScope ${res.status}: ${msg}`);
+    if (!res.ok || !data) {
+      const msg = (data && (data.Message || data.Code)) || text.slice(0, 200);
+      throw new Error(`Aidge ${res.status}: ${msg}`);
+    }
+    if (data.Success === false) {
+      throw new Error(`Aidge ${data.Code || ""}: ${data.Message || "调用失败"}`.slice(0, 300));
     }
     return data;
   } catch (e) {
-    if (e.name === "AbortError") throw new Error("DashScope 请求超时");
+    if (e.name === "AbortError") throw new Error("试穿生成超时（55s），稍后再试");
     throw e;
   } finally {
     clearTimeout(timeout);
   }
 }
 
-/* 提交试穿任务，返回 task_id */
-async function tryonSubmit(env, personUrl, garmentUrl, slot) {
-  const input = { person_image_url: personUrl };
-  if (slot === "top") input.top_garment_url = garmentUrl;
-  else input.bottom_garment_url = garmentUrl;
-  const data = await dashscopeFetch(env, "/api/v1/services/aigc/virtualmodel/generation", {
-    method: "POST",
-    headers: { "X-DashScope-Async": "enable" },
-    body: JSON.stringify({ model: "aitryon-plus", input, parameters: { restore_face: true } }),
+/* 调 AiTryOn：人像 + 服装图（COS 签名 URL），返回结果图临时 URL */
+async function tryonGenerate(env, personUrl, garmentUrl) {
+  const data = await aidgeCall(env, {
+    ModelImageUrl: personUrl,
+    ClothImageUrl: garmentUrl,
+    Resolution: "1K",
+    Mode: "lite", // lite 便宜够用；plus 更稳但更贵
+    Quality: "high",
   });
-  const taskId = data && data.output && data.output.task_id;
-  if (!taskId) throw new Error("试穿任务提交失败：无 task_id");
-  return taskId;
+  const d = (data && data.Data) || {};
+  if (!d.ImageUrl) throw new Error("Aidge 未返回结果图：" + (data.Message || "").slice(0, 200));
+  return { url: d.ImageUrl, width: d.ImageWidth || "", height: d.ImageHeight || "" };
 }
 
-/* 查询异步任务：PENDING/RUNNING/SUCCEEDED/FAILED/CANCELED/UNKNOWN */
-async function tryonQueryTask(env, taskId) {
-  const data = await dashscopeFetch(env, `/api/v1/tasks/${encodeURIComponent(taskId)}`, { method: "GET" });
-  const out = (data && data.output) || {};
-  const status = String(out.task_status || "PENDING").toUpperCase();
-  const url = status === "SUCCEEDED" && out.results && out.results[0] && out.results[0].url;
-  return { status, url: url || "", msg: String(out.message || "").slice(0, 500) };
-}
-
-/* 把百炼给的临时结果图（24h 过期）拉下来转存 COS */
+/* 把 Aidge 给的临时结果图（带过期签名）拉下来转存 COS */
 async function fetchImageBytes(url) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 60000);
@@ -861,7 +897,8 @@ async function deleteItem(env, id) {
 }
 
 /* ---------------- 试穿 handlers ---------------- */
-/* 发起试穿：人像可选（缺省复用 outfit_meta 默认身材照）→ 百炼提交异步任务 → 落库 pending */
+/* 发起试穿（同步）：人像可选（缺省复用 outfit_meta 默认身材照）→ 先落 processing 行 →
+   Aidge 同步生图（最长约 55s）→ 结果图转存 COS → 更新 done/failed，一次请求返回 photo_url */
 async function tryonCreate(env, body) {
   const garmentId = Number(body && body.garment_id);
   if (!Number.isInteger(garmentId) || garmentId <= 0) return json({ error: "非法 garment_id" }, 400);
@@ -873,8 +910,7 @@ async function tryonCreate(env, body) {
   const gRows = await sql`SELECT id, name, category, photo_key FROM garments WHERE id = ${garmentId}`;
   if (!gRows.length) return json({ error: "衣服不存在" }, 404);
   const g = gRows[0];
-  const slot = tryonSlotOf(g.category);
-  if (!slot) return json({ error: `「${g.category}」暂不支持试穿，先试试上衣和裤子` }, 400);
+  // Aidge 支持上装/外套/下装/连衣裙/袜子/鞋/帽/包等 14 品类且自动识别，无照片才拒绝
   if (!g.photo_key) return json({ error: "这件单品还没有照片，先去仓库拍一张" }, 400);
 
   let personKey;
@@ -888,23 +924,33 @@ async function tryonCreate(env, body) {
     personKey = (meta.length && meta[0].v) || "";
     if (!personKey) return json({ error: "还没设默认身材照，先去试衣间拍一张" }, 400);
   }
-  const personUrl = await cosSignedUrl(env, personKey);
-  const garmentUrl = await cosSignedUrl(env, g.photo_key);
 
-  let taskId;
-  try {
-    taskId = await tryonSubmit(env, personUrl, garmentUrl, slot);
-  } catch (e) {
-    console.error("[tryon-create]", e && e.message);
-    return json({ error: (e && e.message) || "试穿任务提交失败" }, 502);
-  }
-  const rows = await sql`INSERT INTO outfit_tryons (garment_id, garment_name, garment_slot, person_key, status, task_id)
-    VALUES (${garmentId}, ${g.name || g.category}, ${slot}, ${personKey}, 'pending', ${taskId})
+  const rows = await sql`INSERT INTO outfit_tryons (garment_id, garment_name, garment_slot, person_key, status)
+    VALUES (${garmentId}, ${g.name || g.category}, ${tryonSlotOf(g.category)}, ${personKey}, 'processing')
     RETURNING id, created_at`;
-  return json({ ok: true, id: rows[0].id, created_at: rows[0].created_at, status: "pending" });
+  const id = rows[0].id;
+
+  try {
+    const personUrl = await cosSignedUrl(env, personKey);
+    const garmentUrl = await cosSignedUrl(env, g.photo_key);
+    const gen = await tryonGenerate(env, personUrl, garmentUrl);
+    const img = await fetchImageBytes(gen.url);
+    const key = await storePhoto(env, img);
+    await sql`UPDATE outfit_tryons SET status = 'done', result_key = ${key}, error = '' WHERE id = ${id}`;
+    return json({
+      ok: true, id, created_at: rows[0].created_at, status: "done",
+      photo_url: await cosSignedUrl(env, key),
+      width: gen.width, height: gen.height,
+    });
+  } catch (e) {
+    const msg = String((e && e.message) || "试穿生成失败").slice(0, 500);
+    console.error("[tryon-create]", id, msg);
+    await sql`UPDATE outfit_tryons SET status = 'failed', error = ${msg} WHERE id = ${id}`.catch(() => {});
+    return json({ error: msg, id, status: "failed" }, 502);
+  }
 }
 
-/* 查单个试穿：pending 时顺路去百炼轮询一次，SUCCEEDED 把结果图转存 COS 再返回 */
+/* 查单个试穿：同步模式下无外部任务可轮询，直接透传行状态 */
 async function tryonGet(env, id) {
   const sql = neon(env.DATABASE_URL);
   await ensureSchema(sql);
@@ -921,29 +967,6 @@ async function tryonGet(env, id) {
     error: r.error || "",
   };
   if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
-  if (r.status === "pending" && r.task_id) {
-    try {
-      const q = await tryonQueryTask(env, r.task_id);
-      if (q.status === "SUCCEEDED" && q.url) {
-        const img = await fetchImageBytes(q.url);
-        const key = await storePhoto(env, img);
-        await sql`UPDATE outfit_tryons SET status = 'done', result_key = ${key}, error = '' WHERE id = ${id}`;
-        out.status = "done";
-        out.photo_url = await cosSignedUrl(env, key);
-      } else if (q.status === "FAILED" || q.status === "CANCELED" || q.status === "UNKNOWN") {
-        await sql`UPDATE outfit_tryons SET status = 'failed', error = ${q.msg || q.status} WHERE id = ${id}`;
-        out.status = "failed";
-        out.error = q.msg || q.status;
-      } else {
-        out.status = "pending";
-        out.task_status = q.status; // PENDING/RUNNING 透传给前端看进度
-      }
-    } catch (e) {
-      // 轮询/转存失败不判死（可能瞬时代网），保持 pending 让前端下一轮重试
-      out.error = String((e && e.message) || "").slice(0, 300);
-      console.error("[tryon-get]", id, out.error);
-    }
-  }
   return json(out);
 }
 

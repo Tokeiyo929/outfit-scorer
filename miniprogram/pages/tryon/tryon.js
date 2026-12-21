@@ -1,12 +1,9 @@
-// 试衣间：AI 试穿（阿里云百炼 aitryon-plus，后端异步任务轮询）
-// 流程：默认身材照存一次 → 从仓库挑一件上衣/裤子 → 提交生成 → 轮询出图 → 可存相册
+// 试衣间：AI 试穿（阿里云 Aidge AiTryOn 同步接口，后端一次请求直接出图）
+// 流程：默认身材照存一次 → 从仓库挑一件 → 同步生成（10~60s）→ 出图 → 可存相册
 const img = require("../../utils/img");
 const api = require("../../utils/api");
 
-// 可试穿分类（与 worker tryonSlotOf 同步：上衣类→top，裤子→bottom）
-const TRYON_CATS = ["打底", "毛衣", "外套", "内着", "裤子"];
-const POLL_MS = 3000;      // 轮询间隔
-const POLL_MAX_MS = 120000; // 最长等待
+const HINT_TICK_MS = 1000; // 等待文案计时器
 
 Page({
   data: {
@@ -22,9 +19,8 @@ Page({
   },
 
   work: null,
-  pollTimer: null,
-  pollStart: 0,
-  pollId: "",
+  hintTimer: null,
+  hintStart: 0,
   itemRows: [],
   pendingGarmentId: "",
 
@@ -39,8 +35,8 @@ Page({
   onShow() {
     this.loadAll();
   },
-  onHide() { this.stopPoll(); },
-  onUnload() { this.stopPoll(); },
+  onHide() { this.stopHint(); },
+  onUnload() { this.stopHint(); },
 
   async loadAll() {
     this.setData({ error: "" });
@@ -50,8 +46,8 @@ Page({
       api.listTryons(30).catch(() => ({ items: [] })),
     ]);
     this.itemRows = itemsRes.items || [];
+    // Aidge 支持上装/外套/下装/连衣裙/袜子/鞋/帽/包等 14 品类且自动识别，全仓库都能试
     const items = this.itemRows
-      .filter((r) => TRYON_CATS.includes(r.category))
       .map((r) => ({
         id: String(r.id),
         name: r.name || (r.color && r.color.name) || "未命名",
@@ -68,18 +64,19 @@ Page({
         this.setData({ selectedId });
         try { wx.pageScrollTo({ selector: ".garment-bar", duration: 300 }); } catch (e) { /* 老基础库没有 selector */ }
       } else {
-        wx.showToast({ title: "那件不在可试穿分类里", icon: "none" });
+        wx.showToast({ title: "仓库里没找到那件", icon: "none" });
       }
       this.pendingGarmentId = "";
     }
     this.setData({
       personUrl: person.photo_url || "",
       items,
-      records: (recRes.items || []).map((r) => ({
+      // 只展示已出图的记录（failed/processing 无图不占格子）
+      records: (recRes.items || []).filter((r) => r.photo_url).map((r) => ({
         id: r.id,
         photoUrl: r.photo_url || "",
         name: r.garment_name || "试穿",
-        slot: r.garment_slot === "bottom" ? "裤" : "上衣",
+        slot: r.garment_slot === "bottom" ? "裤" : (r.garment_slot === "top" ? "上衣" : ""),
       })),
     });
   },
@@ -170,48 +167,29 @@ Page({
   },
 
   async startTryon() {
-    this.setData({ genBusy: true, genHint: "提交任务中…", result: "", error: "" });
-    this.stopPoll();
+    this.setData({ genBusy: true, genHint: "正在换装…", result: "", error: "" });
+    this.stopHint();
+    this.hintStart = Date.now();
+    // 同步接口一次请求直接回图（后端最长等约 55s），期间秒级刷新等待文案
+    this.hintTimer = setInterval(() => {
+      const sec = Math.round((Date.now() - this.hintStart) / 1000);
+      this.setData({ genHint: "AI 织毛衣中…（已等 " + sec + "s）" });
+    }, HINT_TICK_MS);
     try {
       // 身材照已在「换一张」时存为默认，这里只传 garment_id
       const resp = await api.tryonCreate(Number(this.data.selectedId), "");
-      this.pollId = resp.id;
-      this.pollStart = Date.now();
-      this.setData({ genHint: "排队生成中…" });
-      this.pollTimer = setInterval(() => this.pollOnce(), POLL_MS);
-      this.pollOnce();
+      this.stopHint();
+      this.setData({ genBusy: false, genHint: "", result: resp.photo_url });
+      this.loadAll(); // 刷新记录
+      wx.previewImage({ urls: [resp.photo_url] });
     } catch (e) {
-      this.setData({ genBusy: false, genHint: "", error: "提交失败：" + (e.message || e) });
+      this.stopHint();
+      this.setData({ genBusy: false, genHint: "", error: "生成失败：" + (e.message || e) });
     }
   },
 
-  async pollOnce() {
-    if (!this.pollId) return;
-    if (Date.now() - this.pollStart > POLL_MAX_MS) {
-      this.stopPoll();
-      this.setData({ genBusy: false, genHint: "", error: "等了 2 分钟还没出图，稍后在试穿记录里再看" });
-      return;
-    }
-    try {
-      const r = await api.tryonGet(this.pollId);
-      if (r.status === "done" && r.photo_url) {
-        this.stopPoll();
-        this.setData({ genBusy: false, genHint: "", result: r.photo_url });
-        this.loadAll(); // 刷新记录
-        wx.previewImage({ urls: [r.photo_url] });
-      } else if (r.status === "failed") {
-        this.stopPoll();
-        this.setData({ genBusy: false, genHint: "", error: "生成失败：" + (r.error || "未知原因") });
-      } else {
-        this.setData({ genHint: "AI 织毛衣中…（已等 " + Math.round((Date.now() - this.pollStart) / 1000) + "s）" });
-      }
-    } catch (e) {
-      // 单次轮询失败不算失败，下一轮再试
-    }
-  },
-
-  stopPoll() {
-    if (this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+  stopHint() {
+    if (this.hintTimer) { clearInterval(this.hintTimer); this.hintTimer = null; }
   },
 
   previewResult() {

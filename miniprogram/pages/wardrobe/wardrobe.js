@@ -62,8 +62,8 @@ Page({
     likeLabels: LIKE_LABELS,
     likeColors: LIKE_COLORS,
     categories: CATEGORIES,
-    // 可 AI 试穿的分类（与 tryon 页同步）
-    tryonCats: ["打底", "毛衣", "外套", "内着", "裤子"],
+    // AI 试穿按钮恒显示（Aidge 全品类自动识别，无照片的单品点了会引导补拍）
+    tryonCats: CATEGORIES,
 
     // 添加浮层
     addOpen: false,
