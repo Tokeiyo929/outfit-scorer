@@ -604,6 +604,7 @@ async function signItems(env, rows) {
       location: r.location || "",
       note: r.note || "",
       wear_count: Number(r.wear_count || 0),
+      bad_n: Number(r.bad_n || 0),
     };
     if (r.last_worn_at) out.last_worn_at = r.last_worn_at;
     if (r.photo_key) out.photo_url = await cosSignedUrl(env, r.photo_key);
@@ -618,7 +619,9 @@ async function listItems(env, url) {
   await ensureSchema(sql);
   const rows = await sql`SELECT g.*, COUNT(og.outfit_id)::int AS wear_count,
     (SELECT MAX(o.created_at) FROM outfit_garments og2 JOIN outfits o ON o.id = og2.outfit_id
-      WHERE og2.garment_id = g.id) AS last_worn_at
+      WHERE og2.garment_id = g.id) AS last_worn_at,
+    (SELECT COUNT(*) FROM outfit_garments og3 JOIN outfits o3 ON o3.id = og3.outfit_id
+      WHERE og3.garment_id = g.id AND ((og3.slot = 'top' AND o3.top_bad) OR (og3.slot = 'bottom' AND o3.bottom_bad))) AS bad_n
     FROM garments g LEFT JOIN outfit_garments og ON og.garment_id = g.id
     GROUP BY g.id
     ORDER BY g.like_level DESC, g.created_at DESC, g.id DESC
