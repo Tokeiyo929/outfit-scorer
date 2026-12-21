@@ -648,7 +648,7 @@ async function deleteInspiration(env, id) {
 
 /* ---------------- 服装表（单品库：自己衣服的照片：分类/识色/喜欢档/位置/评价） ---------------- */
 const clampLike = (v) => Math.max(0, Math.min(2, Math.round(Number(v) || 0)));
-const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子"];
+const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子", "袜子", "内着", "配饰"];
 
 function garmentFields(it) {
   const c = (it && it.color) || {};

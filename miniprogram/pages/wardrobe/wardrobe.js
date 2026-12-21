@@ -28,7 +28,7 @@ function idleHot(r) {
 }
 
 // 单品分类
-const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子"];
+const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子", "袜子", "内着", "配饰"];
 
 // 色块卡片文字黑/白：按 hex 亮度
 function needDarkText(hex) {
