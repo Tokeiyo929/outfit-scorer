@@ -137,7 +137,7 @@ async function loadWeather(cityName) {
         city = r.city || r.locality || r.principalSubdivision || "";
       } catch (e) {}
     }
-    const w = await fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat}&longitude=${pos.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto`, 8);
+    const w = await fetchJson(`https://api.open-meteo.com/v1/forecast?latitude=${pos.lat}&longitude=${pos.lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto`, 8);
     const cur = w.current;
     if (!cur || typeof cur.temperature_2m !== "number" || typeof cur.weather_code !== "number") {
       throw new Error("天气数据异常");
@@ -147,6 +147,23 @@ async function loadWeather(cityName) {
     const hum = typeof cur.relative_humidity_2m === "number" ? Math.round(cur.relative_humidity_2m) : 0;
     const wind = typeof cur.wind_speed_10m === "number" ? cur.wind_speed_10m : 0;
     const [icon, text] = wmo(cur.weather_code);
+    // 顺手带 3 天预告（今天/明天/后天），失败不影响当天天气
+    let days = [];
+    try {
+      const d = w.daily;
+      if (d && Array.isArray(d.time) && d.time.length) {
+        days = d.time.slice(0, 3).map((t, i) => {
+          const code = typeof d.weather_code[i] === "number" ? d.weather_code[i] : cur.weather_code;
+          const [di] = wmo(code);
+          return {
+            label: i === 0 ? "今天" : i === 1 ? "明天" : "后天",
+            icon: di,
+            max: Math.round(d.temperature_2m_max[i]),
+            min: Math.round(d.temperature_2m_min[i]),
+          };
+        });
+      }
+    } catch (e2) {}
     return {
       ok: true,
       weather: {
@@ -154,6 +171,7 @@ async function loadWeather(cityName) {
         temp: Math.round(temp), feels: Math.round(feels),
         humidity: hum, wind: Math.round(wind),
         hint: dressHint(feels, cur.weather_code),
+        days,
       },
     };
   } catch (e) {

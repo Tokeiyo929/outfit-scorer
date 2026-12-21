@@ -11,6 +11,13 @@
       </view>
     </view>
     <text wx:if="{{weather}}" class="weather-hint">👕 {{weather.hint}}<text class="hint-go" catchtap="openReco">挑搭配 ›</text></text>
+    <view wx:if="{{weather.days && weather.days.length}}" class="fc-row">
+      <view class="fc-cell" wx:for="{{weather.days}}" wx:key="label">
+        <text class="fc-day">{{item.label}}</text>
+        <text class="fc-ico">{{item.icon}}</text>
+        <text class="fc-temp">{{item.max}}°<text class="fc-min">/{{item.min}}°</text></text>
+      </view>
+    </view>
     <view wx:if="{{weatherBusy}}" class="weather-busy">
       <text>获取天气中…</text>
     </view>

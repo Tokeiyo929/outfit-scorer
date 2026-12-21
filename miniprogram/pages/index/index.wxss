@@ -73,6 +73,39 @@
   width: auto;
 }
 
+/* 3 天预告条 */
+.fc-row {
+  display: flex;
+  margin-top: 14rpx;
+  gap: 8rpx;
+}
+.fc-cell {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2rpx;
+  background: rgba(255, 255, 255, 0.55);
+  border-radius: 12rpx;
+  padding: 10rpx 0;
+}
+.fc-day {
+  font-size: 18rpx;
+  color: #8a867e;
+}
+.fc-ico {
+  font-size: 28rpx;
+}
+.fc-temp {
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #514d45;
+}
+.fc-min {
+  font-weight: 400;
+  color: #b3afa7;
+}
+
 /* ---------- 通用按钮 ---------- */
 .pick-btn {
   width: 100%;
