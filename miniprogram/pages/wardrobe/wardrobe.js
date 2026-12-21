@@ -93,6 +93,14 @@ Page({
     } catch (e) { /* 识色/压缩时才会用到 */ }
   },
 
+  onShareAppMessage() {
+    const n = this.data.list.length;
+    return {
+      title: n ? `我的衣橱有${n}件单品 · 搭配不重样` : "我的衣橱 · 收单品搭穿搭",
+      path: "/pages/wardrobe/wardrobe",
+    };
+  },
+
   onShow() {
     this.loadList(true);
   },

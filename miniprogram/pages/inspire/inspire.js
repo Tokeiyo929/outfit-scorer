@@ -25,6 +25,14 @@ Page({
     } catch (e) { /* 保存压缩时才会用到 */ }
   },
 
+  onShareAppMessage() {
+    const n = this.data.list.length;
+    return {
+      title: n ? `收藏了${n}张穿搭灵感 · 一起变会穿` : "穿搭灵感收藏 · 一起变会穿",
+      path: "/pages/inspire/inspire",
+    };
+  },
+
   onShow() {
     this.loadList(true);
   },

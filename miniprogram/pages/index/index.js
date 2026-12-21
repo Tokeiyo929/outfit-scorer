@@ -127,6 +127,14 @@ Page({
     }
   },
 
+  onShareAppMessage() {
+    const n = this.data.todayCount || 0;
+    return {
+      title: n ? `今天已打卡${n}套穿搭 · 来一起记录` : "拍照给穿搭打分 · 今日穿这套好看吗",
+      path: "/pages/index/index",
+    };
+  },
+
   onShow() {
     // 灵感页「拿去打分」跳过来：先接住暂存图，直接进裁剪
     const app = getApp();

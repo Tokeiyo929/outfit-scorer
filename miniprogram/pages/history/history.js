@@ -45,6 +45,14 @@ Page({
     } catch (e) { /* 换照片压缩时才会用到 */ }
   },
 
+  onShareAppMessage() {
+    const s = this.data.stats;
+    return {
+      title: s && s.streak > 1 ? `我已连续穿搭打卡${s.streak}天` : "我的穿搭打卡记录",
+      path: "/pages/history/history",
+    };
+  },
+
   onShow() {
     // 仓库页「穿了N次」跳过来：带上单品筛选
     const pending = wx.getStorageSync("historyGarmentFilter");
