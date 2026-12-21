@@ -338,6 +338,29 @@
   text-align: center;
 }
 
+/* 年度穿搭报告卡（Spotify Wrapped 式） */
+.year-card {
+  margin-bottom: 20rpx;
+  border: 2rpx solid #f3c8b6;
+}
+.year-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #e8613c;
+}
+.year-line {
+  display: block;
+  margin-top: 10rpx;
+  font-size: 24rpx;
+  color: #514d45;
+}
+.year-tap {
+  color: #e8613c;
+}
+.year-bad {
+  color: #d5442e;
+}
+
 /* 本月打卡月历：周一开头 7 列，打卡日绿块，今天描边 */
 .cal {
   margin-top: 18rpx;

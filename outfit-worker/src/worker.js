@@ -455,6 +455,32 @@ async function getStats(env) {
   const monthDays = await sql`SELECT to_char((created_at AT TIME ZONE 'Asia/Shanghai')::date, 'YYYY-MM-DD') AS d
     FROM outfits WHERE created_at >= date_trunc('month', now()) GROUP BY 1`;
 
+  // 年度报告（Spotify Wrapped 式）：按北京时间本年 1 月 1 日起（常量表达式直接内联，无注入面）
+  const yearAgg = await sql`SELECT COUNT(*)::int AS y_total,
+    COALESCE(AVG(score), 0)::float AS y_avg FROM outfits
+    WHERE created_at >= date_trunc('year', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'`;
+  const yearBest = await sql`SELECT score, comment,
+    to_char((created_at AT TIME ZONE 'Asia/Shanghai')::date, 'MM-DD') AS d
+    FROM outfits
+    WHERE created_at >= date_trunc('year', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'
+    ORDER BY score DESC, created_at ASC LIMIT 1`;
+  // 年度最常穿 + 雷点王：都限定在本年穿搭范围内
+  const yearTop = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+    COUNT(*)::int AS wear_count, COALESCE(AVG(o.score), 0)::float AS avg_score
+    FROM outfit_garments og
+    JOIN garments g ON g.id = og.garment_id
+    JOIN outfits o ON o.id = og.outfit_id
+    WHERE o.created_at >= date_trunc('year', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'
+    GROUP BY g.id ORDER BY wear_count DESC, avg_score DESC LIMIT 1`;
+  const yearBad = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+    COUNT(*)::int AS bad_n
+    FROM outfits o
+    JOIN outfit_garments og ON og.outfit_id = o.id
+    JOIN garments g ON g.id = og.garment_id
+    WHERE o.created_at >= date_trunc('year', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'
+      AND ((og.slot = 'top' AND o.top_bad) OR (og.slot = 'bottom' AND o.bottom_bad))
+    GROUP BY g.id ORDER BY bad_n DESC LIMIT 1`;
+
   // 最常穿：穿着次数 + 该单品参与穿搭的平均分
   const top = await sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
     COUNT(og.outfit_id)::int AS wear_count, COALESCE(AVG(o.score), 0)::float AS avg_score
@@ -533,6 +559,27 @@ async function getStats(env) {
     month_days: Number((monthAgg[0] || {}).m_days || 0),
     month_best: monthBest[0] ? { score: Number(monthBest[0].score), date: monthBest[0].d, comment: monthBest[0].comment || "" } : null,
     month_days_list: monthDays.map(r => r.d),
+    // 年度报告：总数/均分/最高一套/最常穿单品/雷点王（北京时间算年份）
+    yearly: {
+      year: new Date(Date.now() + 8 * 3600 * 1000).getUTCFullYear(),
+      total: Number((yearAgg[0] || {}).y_total || 0),
+      avg_score: Math.round(Number((yearAgg[0] || {}).y_avg || 0)),
+      best: yearBest[0] ? { score: Number(yearBest[0].score), date: yearBest[0].d, comment: yearBest[0].comment || "" } : null,
+      top_garment: yearTop[0] ? {
+        id: yearTop[0].id,
+        name: yearTop[0].name || yearTop[0].color_name || "未命名",
+        category: yearTop[0].category || "",
+        color_hex: yearTop[0].color_hex || "#808080",
+        wear_count: Number(yearTop[0].wear_count || 0),
+      } : null,
+      bad_king: yearBad[0] ? {
+        id: yearBad[0].id,
+        name: yearBad[0].name || yearBad[0].color_name || "未命名",
+        category: yearBad[0].category || "",
+        color_hex: yearBad[0].color_hex || "#808080",
+        bad_n: Number(yearBad[0].bad_n || 0),
+      } : null,
+    },
     top: top.map(mapBrief),
     idle: idle.map(mapBrief),
     bad: badRank.map(r => ({

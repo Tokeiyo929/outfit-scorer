@@ -105,6 +105,25 @@
   </view>
   <view wx:elif="{{statsError}}" class="state"><text class="state-err">{{statsError}}</text></view>
 
+  <!-- 年度穿搭报告（Spotify Wrapped 式） -->
+  <view wx:if="{{stats && stats.yearly && stats.yearly.total}}" class="card year-card">
+    <view class="year-title">🎊 {{stats.yearly.year}} 年度穿搭报告</view>
+    <text class="year-line">全年打卡 {{stats.yearly.total}} 套 · 均分 {{stats.yearly.avg_score}} 分</text>
+    <text wx:if="{{stats.yearly.best}}" class="year-line">🏆 最高一套 {{stats.yearly.best.score}} 分（{{stats.yearly.best.date}}{{stats.yearly.best.comment ? ' · ' + stats.yearly.best.comment : ''}}）</text>
+    <view wx:if="{{stats.yearly.top_garment}}" class="year-line year-tap"
+          bindtap="filterByGarment"
+          data-id="{{stats.yearly.top_garment.id}}" data-name="{{stats.yearly.top_garment.name}}"
+          data-category="{{stats.yearly.top_garment.category}}" data-hex="{{stats.yearly.top_garment.color_hex}}">
+      👕 最常穿 {{stats.yearly.top_garment.name}}（穿{{stats.yearly.top_garment.wear_count}}次）›
+    </view>
+    <view wx:if="{{stats.yearly.bad_king}}" class="year-line year-tap year-bad"
+          bindtap="filterByGarment"
+          data-id="{{stats.yearly.bad_king.id}}" data-name="{{stats.yearly.bad_king.name}}"
+          data-category="{{stats.yearly.bad_king.category}}" data-hex="{{stats.yearly.bad_king.color_hex}}">
+      ⚡ 雷点王 {{stats.yearly.bad_king.name}}（被嫌弃{{stats.yearly.bad_king.bad_n}}次）›
+    </view>
+  </view>
+
   <!-- 单品筛选条 -->
   <view wx:if="{{garmentFilter}}" class="card filter-bar">
     <view class="filter-dot" style="background: {{garmentFilter.hex}};" />
