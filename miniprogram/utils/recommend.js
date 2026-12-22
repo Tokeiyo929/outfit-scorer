@@ -2,10 +2,11 @@
 // 打分思路参考成熟开源衣橱项目：wardrobe-Go（穿搭规划+穿着历史）、Outfit-Assistant（天气驱动推荐）、
 // fashion-skill（衣橱清单→搭配推荐）：配色协调（色轮理论）+ 喜欢度 + 少穿优先 + 天气适配
 const cm = require("./colormath");
+const { garmentAt } = require("./garments");
 
 // "hsl(120,30,50%)" → {h:120, s:0.3, l:0.5}（colormath.hslStr 的逆运算）
 function parseHsl(str) {
-  const m = /^hsl\((-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)%\)$/.exec(String(str || "").trim());
+  const m = /^hsl\((-?\d+(?:\.\d+)?),(\d+(?:\.\d+)?)%?,(\d+(?:\.\d+)?)%\)$/.exec(String(str || "").trim());
   if (!m) return null;
   return { h: Number(m[1]), s: Number(m[2]) / 100, l: Number(m[3]) / 100 };
 }
@@ -40,8 +41,8 @@ function historyMap(history) {
   const map = new Map();
   for (const r of history || []) {
     if (!r || !Array.isArray(r.garments)) continue;
-    const top = r.garments.find((g) => (g.category || "打底") !== "裤子");
-    const bottom = r.garments.find((g) => (g.category || "") === "裤子");
+    const top = garmentAt(r.garments, "top");
+    const bottom = garmentAt(r.garments, "bottom");
     if (!top || !bottom) continue;
     const key = `${top.id}_${bottom.id}`;
     const cur = map.get(key) || { n: 0, sum: 0, bad: false, lastAt: "" };
@@ -130,8 +131,9 @@ function recommend(items, feels, round, history, marks) {
   for (const t of topPool) {
     for (const b of bottoms) {
       const res = t.hsl && b.hsl ? cm.pairHarmony(t.hsl, b.hsl) : null;
-      const hp = historyPenalty(hist.get(`${t.id}_${b.id}`));
-      const lastWornDays = daysSince(hist.get(`${t.id}_${b.id}`) && hist.get(`${t.id}_${b.id}`).lastAt);
+      const prior = hist.get(t.id + "_" + b.id);
+      const hp = historyPenalty(prior);
+      const lastWornDays = daysSince(prior && prior.lastAt);
       const badN = ((badCounts && badCounts[t.id]) || 0) + ((badCounts && badCounts[b.id]) || 0);
       const likeN = ((likeCounts && likeCounts[t.id]) || 0) + ((likeCounts && likeCounts[b.id]) || 0);
       const score = (res ? HARMONY_BONUS[res.type] : 8)
@@ -154,11 +156,14 @@ function recommend(items, feels, round, history, marks) {
       if (likeN > 0 && badN === 0) pair.reasons.push("这套有你喜欢的单品");
       if (lastWornDays !== null && lastWornDays <= 14) pair.reasons.push(`${lastWornDays}天前刚穿过`);
       pair.lastWornDays = lastWornDays;
-      pairs.push(pair);
+      if (pairs.length < 4 || pair.score > pairs[3].score) {
+        pairs.push(pair);
+        pairs.sort((a, b) => b.score - a.score);
+        if (pairs.length > 4) pairs.pop();
+      }
     }
   }
-  pairs.sort((a, b) => b.score - a.score);
-  const top4 = pairs.slice(0, 4);
+  const top4 = pairs;
   // 鞋子建议：给每套挑一双和裤子配色最搭、又少穿的鞋（只附加展示，不占推荐位）
   for (const pair of top4) {
     let best = null, bestScore = -1;

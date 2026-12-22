@@ -60,8 +60,6 @@ function hexStr(c) {
   return `#${p(r)}${p(g)}${p(b)}`;
 }
 
-function isLight(l) { return l > 0.55; }
-
 // 色名判定：与网页端 colorName 逻辑逐行对齐（含近黑兜底、蓝族 9 档、酒红、米白）
 function colorName(h, s, l) {
   if (s < 0.12 || (s < 0.15 && l >= 0.70) || (s < 0.22 && l >= 0.82) || l >= 0.90) {
@@ -121,11 +119,6 @@ function isSkin(h, s, v) {
   return h >= 5 && h <= 40 && s >= 0.10 && s <= 0.68 && v >= 0.35;
 }
 
-function colorDist(a, b) {
-  const dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
-  return Math.sqrt(dr * dr + dg * dg + db * db);
-}
-
 // 上/下装配色协调判定：同色系 / 协调 / 反差
 // 依据色轮配色理论（Itten 色彩轮）：同色系（单色深浅搭）最稳、邻近色（hue 差 ~30-60°）协调、
 // 三分色（120°）均衡、分裂互补（~150°）与互补（~180°）强对比；无彩色（黑白灰）为百搭中性色
@@ -169,4 +162,4 @@ function pairHarmony(a, b) {
   return { type: "反差", desc: "对比色，反差大——撞得好就是亮点" };
 }
 
-module.exports = { rgb2hsl, rgb2hsv, hsl2rgb, hslStr, hexStr, isLight, colorName, isSkin, colorDist, pairHarmony };
+module.exports = { rgb2hsl, rgb2hsv, hsl2rgb, hslStr, hexStr, colorName, isSkin, pairHarmony };

@@ -1,9 +1,12 @@
+param([string]$PrivateKeyPath = '')
+
 $ErrorActionPreference = 'Continue'
 # Auto-upload the miniprogram after each commit on main (called by .git/hooks/post-commit)
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo
 $log = Join-Path $repo 'ci\output\upload-on-commit.log'
-$key = Join-Path $repo 'ci\profiles\private.wxd40973d90aa34b31.key'
+$key = $PrivateKeyPath
+if (-not $key) { $key = Join-Path $repo 'ci\profiles\private.wxd40973d90aa34b31.key' }
 $outDir = Split-Path -Parent $log
 if (-not (Test-Path $outDir)) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
 

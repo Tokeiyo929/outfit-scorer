@@ -35,7 +35,7 @@
         <text class="cal-w" wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this">{{item}}</text>
       </view>
       <view class="cal-grid">
-        <view wx:for="{{calCells}}" wx:key="index"
+        <view wx:for="{{calCells}}" wx:key="cellId"
               class="cal-cell {{item.empty ? 'empty' : ''}} {{item.on ? 'on' : ''}} {{item.today ? 'today' : ''}} {{dayFilter.key === item.key ? 'sel' : ''}}"
               bindtap="pickCalDay" data-key="{{item.key}}" data-on="{{item.on ? 1 : 0}}">{{item.d || ''}}</view>
       </view>
@@ -134,36 +134,40 @@
   </view>
 
   <!-- 单品筛选条 -->
+  <text wx:if="{{statsError}}" class="state-err" bindtap="loadStats">{{statsError}}</text>
+  <scroll-view scroll-x class="month-bar" show-scrollbar="{{false}}">
+    <text wx:for="{{months}}" wx:key="key" data-m="{{item.key}}" bindtap="switchMonth"
+          class="month-chip {{!dayFilter && monthFilter === item.key ? 'on' : ''}}">{{item.label}}</text>
+  </scroll-view>
   <view wx:if="{{garmentFilter}}" class="card filter-bar">
     <view class="filter-dot" style="background: {{garmentFilter.hex}};" />
     <text class="filter-text">{{garmentFilter.name}}（{{garmentFilter.category}}）的穿搭</text>
-    <text class="filter-clear" bindtap="clearGarmentFilter">✕ 看全部</text>
+    <text class="filter-clear" bindtap="clearGarmentFilter">✕ 清除</text>
   </view>
 
   <view wx:if="{{colorFilter}}" class="card filter-bar">
     <view class="filter-dot" style="background: {{colorFilter.hex}};" />
     <text class="filter-text">{{colorFilter.name}}色的穿搭</text>
-    <text class="filter-clear" bindtap="clearColorFilter">✕ 看全部</text>
+    <text class="filter-clear" bindtap="clearColorFilter">✕ 清除</text>
   </view>
 
   <view wx:if="{{dayFilter}}" class="card filter-bar">
     <view class="filter-dot" style="background: #3a9e5f;" />
     <text class="filter-text">{{dayFilter.label}} 的穿搭</text>
-    <text class="filter-clear" bindtap="clearDayFilter">✕ 看全部</text>
+    <text class="filter-clear" bindtap="clearDayFilter">✕ 清除</text>
   </view>
 
   <view wx:if="{{busy && !records.length}}" class="state">
     <text class="state-text">加载中…</text>
   </view>
 
-  <view wx:elif="{{!records.length}}" class="state">
-    <text class="state-text">{{garmentFilter ? '这件单品还没穿过' : (colorFilter ? '这个颜色还没穿过' : (dayFilter ? dayFilter.label + '没打卡' : (monthFilter !== '全部' ? monthFilter + '还没打卡' : '还没有记录')))}}</text>
-    <text wx:if="{{error}}" class="state-err">{{error}}</text>
+  <view wx:elif="{{!records.length && !error}}" class="state">
+    <text class="state-text">{{garmentFilter || colorFilter || dayFilter || monthFilter ? '没有符合筛选条件的记录' : '还没有记录'}}</text>
   </view>
 
   <view wx:else class="grid">
     <view class="cell card" wx:for="{{records}}" wx:key="id">
-      <image class="pic" src="{{item.photo_url}}" mode="aspectFill" lazy-load />
+      <image bindtap="previewRecord" data-url="{{item.photo_url}}" class="pic" src="{{item.photo_url}}" mode="aspectFill" lazy-load />
       <view class="score-badge lv{{item.scoreLevel}}">{{item.score}}</view>
       <view class="ops">
         <text class="op" bindtap="openEdit" data-id="{{item.id}}">✎</text>
@@ -173,15 +177,15 @@
         <view class="pair-line">
           <view class="dot" style="background: {{item.top.hex}};" />
           <text class="pair-name" bindtap="filterByGarment" data-id="{{item.topId}}"
-                data-name="{{item.top.name}}" data-category="{{item.topCat}}"
-                data-hex="{{item.top.hex}}">{{item.top.name}}{{item.topId ? ' ›' : ''}}</text>
+                data-name="{{item.topLabel}}" data-category="{{item.topCat}}"
+                data-hex="{{item.top.hex}}">{{item.topLabel}}{{item.topId ? ' ›' : ''}}</text>
           <text wx:if="{{item.top_bad}}" class="mark bad-mark">雷</text>
           <text wx:if="{{item.top_like}}" class="mark like-mark">喜</text>
           <text class="pair-x">×</text>
           <view class="dot" style="background: {{item.bottom.hex}};" />
           <text class="pair-name" bindtap="filterByGarment" data-id="{{item.bottomId}}"
-                data-name="{{item.bottom.name}}" data-category="{{item.bottomCat}}"
-                data-hex="{{item.bottom.hex}}">{{item.bottom.name}}{{item.bottomId ? ' ›' : ''}}</text>
+                data-name="{{item.bottomLabel}}" data-category="{{item.bottomCat}}"
+                data-hex="{{item.bottom.hex}}">{{item.bottomLabel}}{{item.bottomId ? ' ›' : ''}}</text>
           <text wx:if="{{item.bottom_bad}}" class="mark bad-mark">雷</text>
           <text wx:if="{{item.bottom_like}}" class="mark like-mark">喜</text>
         </view>
@@ -190,6 +194,8 @@
       </view>
     </view>
   </view>
+  <view wx:if="{{error}}" class="state-err" bindtap="retryHistory">{{error}}</view>
+  <view wx:elif="{{hasMore}}" class="state" bindtap="onReachBottom">{{busy ? '正在加载…' : '加载更多'}}</view>
 </view>
 
 <!-- 编辑浮层 -->
@@ -249,6 +255,7 @@
     <text class="sheet-hint">换后重算这件单品的穿着次数</text>
 
     <view wx:if="{{garmentBusy}}" class="state"><text class="state-text">加载中…</text></view>
+    <text wx:elif="{{garmentError}}" class="state-err">{{garmentError}}</text>
     <view wx:elif="{{!garmentOptions.length}}" class="state">
       <text class="state-text">仓库里还没有合适的单品</text>
     </view>

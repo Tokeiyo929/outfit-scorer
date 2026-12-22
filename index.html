@@ -820,7 +820,7 @@ $("wCityBtn").onclick = () => { const v = $("wCity").value.trim(); if (v) loadWe
 $("wCity").addEventListener("keydown", e => { if (e.key === "Enter") $("wCityBtn").click(); });
 
 /* ---------------- 保存记录 / 历史记录 ---------------- */
-const API_BASE = "https://outfit-worker.keiyokaze.workers.dev";
+const API_BASE = "https://outfit.tuqingyu.xyz";
 
 /* 上传前压缩：最长边 1280、质量 0.72，一般 <400KB */
 function compressToDataUrl(img) {
@@ -864,6 +864,7 @@ async function loadHistory() {
   const list = $("historyList");
   try {
     const res = await fetch(API_BASE + "/api/records?limit=30");
+    if (!res.ok) throw new Error("记录加载失败");
     const data = await res.json();
     list.innerHTML = "";
     if (!data.records || !data.records.length) {
@@ -926,12 +927,14 @@ function historyItem(rec) {
     if (!confirm("删除这条记录和照片？")) return;
     del.disabled = true;
     try {
-      await fetch(API_BASE + "/api/records/" + rec.id, { method: "DELETE" });
-      row.remove();
+      const res = await fetch(API_BASE + "/api/records/" + rec.id, { method: "DELETE" });
+      if (!res.ok) throw new Error("删除失败");
       const f = row.nextElementSibling;
+      row.remove();
       if (f && f.classList.contains("h-edit")) f.remove();
     } catch (e) {
       del.disabled = false;
+      alert("删除失败，请重试");
     }
   };
   row.append(info, score, edit, del);
@@ -990,11 +993,11 @@ function openEdit(rec, row) {
     save.disabled = true;
     save.textContent = "保存中…";
     try {
-      const body = { score: Number(range.value), comment: ta.value.trim(), top_bad: tb, bottom_bad: bb };
+      const body = { score: Number(range.value), comment: ta.value.trim(), top_bad: tb, bottom_bad: bb, top_like: !tb && rec.top_like, bottom_like: !bb && rec.bottom_like };
       if (file.files[0]) {
         const url = URL.createObjectURL(file.files[0]);
-        const img = await loadImg(url);
-        body.photo = compressToDataUrl(img);
+        try { body.photo = compressToDataUrl(await loadImg(url)); }
+        finally { URL.revokeObjectURL(url); }
       }
       const res = await fetch(API_BASE + "/api/records/" + rec.id, {
         method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),

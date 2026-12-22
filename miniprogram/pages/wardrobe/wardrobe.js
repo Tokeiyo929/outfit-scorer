@@ -1,3 +1,5 @@
+const garments = require("../../utils/garments");
+const actions = require("../../utils/actions");
 // 仓库页：自己衣服的照片（不常穿/怕忘的），方形小卡片
 // 每件：三档喜欢度（偏喜欢/很喜欢/超喜欢）+ 自动识色 + 放置位置 + 一句评价
 const img = require("../../utils/img");
@@ -5,43 +7,16 @@ const az = require("../../utils/analyzer");
 const cm = require("../../utils/colormath");
 const api = require("../../utils/api");
 
-// 三档喜欢度：档位越高绿越深
-const LIKE_LABELS = ["偏喜欢", "很喜欢", "超喜欢"];
-const LIKE_COLORS = ["#6aa84f", "#3a9e5f", "#1f7a45"];
+const { CATEGORIES, LIKE_LABELS, LIKE_COLORS, needDarkText } = garments;
 
-// 闲置提醒：最近 30 天没穿（从没穿过的按加入时间算）才提示
-function idleText(r) {
-  const base = r.last_worn_at || r.created_at;
-  if (!base) return "";
-  const t = new Date(base).getTime();
-  if (isNaN(t)) return "";
-  const days = Math.floor((Date.now() - t) / 86400000);
-  return days >= 30 ? days + "天没穿" : "";
-}
-// 闲置分级：≥60 天算重灾（红），≥30 天只是提醒（橙）
-function idleHot(r) {
-  const base = r.last_worn_at || r.created_at;
-  if (!base) return false;
-  const t = new Date(base).getTime();
-  if (isNaN(t)) return false;
-  return Math.floor((Date.now() - t) / 86400000) >= 60;
-}
-
-// 单品分类
-const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子", "袜子", "内着", "配饰"];
-
-// 色块卡片文字黑/白：按 hex 亮度
-function needDarkText(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex || "");
-  if (!m) return false;
-  const n = parseInt(m[1], 16);
-  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
-  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+function idleDays(r) {
+  const base = new Date(r.last_worn_at || r.created_at).getTime();
+  return Math.floor((Date.now() - base) / 86400000);
 }
 
 Page({
   data: {
-    list: [],
+    itemCount: 0,
     filtered: [],
     catFilter: "全部",
     sortMode: "worn",
@@ -62,8 +37,6 @@ Page({
     likeLabels: LIKE_LABELS,
     likeColors: LIKE_COLORS,
     categories: CATEGORIES,
-    // AI 试穿按钮恒显示（Aidge 全品类自动识别，无照片的单品点了会引导补拍）
-    tryonCats: CATEGORIES,
 
     // 添加浮层
     addOpen: false,
@@ -87,10 +60,10 @@ Page({
   },
 
   work: null,
+  items: [],
 
-  // 取色采样缓存（240px 像素 + 原图尺寸，点照取色用）
-  pendingPd: null, pendingNatural: null,   // 添加浮层
-  editPd: null, editNatural: null,         // 编辑浮层
+  pendingPd: null,
+  editPd: null,
 
   noop() { /* 阻止浮层点击冒泡到遮罩 */ },
 
@@ -101,7 +74,7 @@ Page({
   },
 
   onShareAppMessage() {
-    const n = this.data.list.length;
+    const n = this.items.length;
     return {
       title: n ? `我的衣橱有${n}件单品 · 搭配不重样` : "我的衣橱 · 收单品搭穿搭",
       path: "/pages/wardrobe/wardrobe",
@@ -109,20 +82,22 @@ Page({
   },
 
   onShow() {
-    this.loadList(true);
+    if (!this.data.editOpen && !this.data.addOpen) this.loadList();
   },
 
   onPullDownRefresh() {
-    this.loadList(true).then(() => wx.stopPullDownRefresh());
+    this.loadList().then(() => wx.stopPullDownRefresh());
   },
 
-  async loadList(force) {
-    if (this.data.busy) return;
-    if (!force && this.data.list.length) return;
+  async loadList() {
+    const current = actions.latest(this, "listRequest");
     this.setData({ busy: true, error: "" });
     try {
-      const resp = await api.listItems(60);
-      const items = resp.items.map((r) => ({
+      const resp = await api.listItems();
+      if (!current()) return;
+      this.items = resp.items.map(r => {
+        const days = idleDays(r);
+        return {
           ...r,
           dateText: api.dateText(r.created_at),
           category: r.category || "打底",
@@ -132,25 +107,26 @@ Page({
             label: LIKE_LABELS[r.like_level] || LIKE_LABELS[0],
             color: LIKE_COLORS[r.like_level] || LIKE_COLORS[0],
           },
-          idle: idleText(r),
-          idleHot: idleHot(r),
-        }));
+          idle: days >= 30 ? days + "天没穿" : "",
+          idleHot: days >= 60,
+        };
+      });
       this.setData({
         busy: false,
-        list: items,
-        idleN: items.filter((it) => it.idle).length,
-        idleHotN: items.filter((it) => it.idleHot).length,
+        itemCount: this.items.length,
+        idleN: this.items.filter((it) => it.idle).length,
+        idleHotN: this.items.filter((it) => it.idleHot).length,
       });
       this.applyFilter();
     } catch (e) {
-      this.setData({ busy: false, error: "仓库加载失败，检查网络后重试" });
+      if (current()) this.setData({ busy: false, error: "仓库加载失败，检查网络后重试" });
     }
   },
 
   // 分类筛选 + 排序：list 全量在内存，纯前端切
   applyFilter() {
     const f = this.data.catFilter;
-    let filtered = f === "全部" ? this.data.list.slice() : this.data.list.filter((r) => (r.category || "打底") === f);
+    let filtered = f === "全部" ? this.items.slice() : this.items.filter((r) => (r.category || "打底") === f);
     // 闲置筛选：只留 30 天没穿的
     if (this.data.idleFilter) filtered = filtered.filter((r) => r.idle);
     // 常穿优先：穿次多在前，同次数新加入的在前；新加入优先：按创建时间新的在前；
@@ -189,15 +165,10 @@ Page({
   },
 
   // 点「穿了N次」→ 跳历史页看这件单品的穿搭（catchtap 阻止触发卡片编辑）
-  goGarmentHistory(e) {
-    const { id, name, category, hex } = e.currentTarget.dataset;
-    wx.setStorageSync("historyGarmentFilter", { id, name, category, hex });
-    wx.switchTab({ url: "/pages/history/history" });
-  },
+  goGarmentHistory: actions.showHistory,
 
-  // 点「AI试穿」→ 跳试衣间并自动选中这件（catchtap 阻止触发卡片编辑）
   goTryon(e) {
-    wx.navigateTo({ url: `/pages/tryon/tryon?garment_id=${e.currentTarget.dataset.id}` });
+    actions.switchTab("/pages/tryon/tryon", "tryonGarmentId", String(e.currentTarget.dataset.id));
   },
 
   // ---------------- 识色帮手 ----------------
@@ -208,27 +179,6 @@ Page({
   colorOfRegion(region) {
     const hsl = cm.rgb2hsl(region.rgb[0], region.rgb[1], region.rgb[2]);
     return this.colorOfHsl(hsl);
-  },
-
-  imageSize(src) {
-    return new Promise((resolve, reject) =>
-      wx.getImageInfo({ src, success: (r) => resolve({ width: r.width, height: r.height }), fail: reject }));
-  },
-
-  queryRect(id) {
-    return new Promise((resolve) =>
-      wx.createSelectorQuery().select(id).boundingClientRect((rect) => resolve(rect || null)).exec());
-  },
-
-  // 识别单件衣服主色：小图分簇取主色 → 中文色名
-  async recognizeColor(path) {
-    try {
-      if (!this.work) this.work = await img.bindPage("#workCanvas");
-      const pd = await this.work.pixels(path, 240);
-      return this.colorOfRegion(az.itemColor(pd));
-    } catch (e) {
-      return { name: "未知", hex: "#808080", hsl: "" };
-    }
   },
 
   // aspectFit 预览框内点击 → 图片比例坐标 + 标记点像素坐标
@@ -244,58 +194,42 @@ Page({
 
   // ---------------- 添加 ----------------
   addItem() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ["image"],
-      sourceType: ["album", "camera"],
-      sizeType: ["original"],
-      success: async (res) => {
-        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
-        if (!path) return;
-        let color = { name: "未知", hex: "#808080", hsl: "" };
-        this.pendingPd = null;
-        this.pendingNatural = null;
-        try {
-          if (!this.work) this.work = await img.bindPage("#workCanvas");
-          this.pendingPd = await this.work.pixels(path, 240);
-          color = this.colorOfRegion(az.itemColor(this.pendingPd));
-          this.pendingNatural = await this.imageSize(path);
-        } catch (e) { /* 识色失败用兜底灰 */ }
-        this.setData({
-          addOpen: true,
-          pendingPath: path,
-          pendingColor: color,
-          pickPos: null,
-          category: "打底", name: "",
-          likeLevel: 0, location: "", note: "", error: "",
-        });
-      },
+    img.choosePhoto(async path => {
+      let color = { name: "未知", hex: "#808080", hsl: "" };
+      this.pendingPd = null;
+      try {
+        if (!this.work) this.work = await img.bindPage("#workCanvas");
+        this.pendingPd = await this.work.pixels(path, 240);
+        color = this.colorOfRegion(az.itemColor(this.pendingPd));
+      } catch (e) { /* 识色失败时仍可保存照片 */ }
+      this.setData({
+        addOpen: true, pendingPath: path, pendingColor: color, pickPos: null,
+        category: "打底", name: "", likeLevel: 0, location: "", note: "", error: "",
+      });
     });
   },
 
-  // 点照取色（添加浮层）：自动识别不准时手动点
-  async pickTouchStart(e) {
-    this.pickRect = await this.queryRect("#pickPreview");
-    const t = e.touches[0];
-    this.pickTouch = { x: t.clientX, y: t.clientY, time: Date.now() };
+  pickTouchStart(e) {
+    this.pickTouch = img.beginTap(e);
   },
 
-  pickTouchEnd(e) {
-    if (!this.pickTouch || !this.pickRect) return;
-    const t = e.changedTouches[0];
-    const moved = Math.abs(t.clientX - this.pickTouch.x) + Math.abs(t.clientY - this.pickTouch.y);
-    const quick = Date.now() - this.pickTouch.time < 600;
-    this.pickTouch = null;
-    if (moved > 12 || !quick) return; // 滚动浮层不算取色
-    if (!this.pendingPd || !this.pendingNatural) {
+  async pickTouchEnd(e) {
+    const edit = this.data.editOpen;
+    const pd = edit ? this.editPd : this.pendingPd;
+    const tap = await img.endTap(this.pickTouch, e, edit ? "#editPickBox" : "#pickPreview");
+    if (!tap || pd !== (edit ? this.editPd : this.pendingPd)) return;
+    if (!pd) {
       wx.showToast({ title: "这张图暂不能取色", icon: "none" });
       return;
     }
-    const pos = this.hitOf(t, this.pickRect, this.pendingNatural);
+    const pos = this.hitOf(tap.touch, tap.rect, pd);
     if (!pos) return;
-    const hit = az.pickColor(this.pendingPd, pos.fx, pos.fy);
+    const hit = az.pickColor(pd, pos.fx, pos.fy);
     if (!hit) return;
-    this.setData({ pendingColor: this.colorOfHsl(hit.hsl), pickPos: { x: pos.px, y: pos.py } });
+    this.setData({
+      [edit ? "edit.color" : "pendingColor"]: this.colorOfHsl(hit.hsl),
+      [edit ? "editPickPos" : "pickPos"]: { x: pos.px, y: pos.py },
+    });
   },
 
   pickLike(e) {
@@ -319,6 +253,8 @@ Page({
   },
 
   cancelAdd() {
+    if (this.data.saveBusy) return;
+    this.pendingPd = null;
     this.setData({ addOpen: false, pendingPath: "", pendingColor: null, pickPos: null, category: "打底", name: "", likeLevel: 0, location: "", note: "" });
   },
 
@@ -326,8 +262,7 @@ Page({
     if (this.data.saveBusy || !this.data.pendingPath) return;
     this.setData({ saveBusy: true });
     try {
-      if (!this.work) this.work = await img.bindPage("#workCanvas");
-      const photo = await this.work.compressToDataUrl(this.data.pendingPath);
+      const photo = await img.compress(this, this.data.pendingPath);
       await api.saveItem(photo, {
         color: this.data.pendingColor || { name: "", hex: "", hsl: "" },
         category: this.data.category,
@@ -338,7 +273,7 @@ Page({
       });
       this.setData({ saveBusy: false });
       this.cancelAdd();
-      this.loadList(true);
+      this.loadList();
     } catch (e) {
       this.setData({ saveBusy: false, error: "保存失败：" + e.message });
     }
@@ -347,7 +282,7 @@ Page({
   // ---------------- 编辑 ----------------
   async openEdit(e) {
     const id = e.currentTarget.dataset.id;
-    const rec = this.data.list.find((r) => String(r.id) === String(id));
+    const rec = this.items.find((r) => String(r.id) === String(id));
     if (!rec) return;
     this.setData({
       editOpen: true,
@@ -370,83 +305,35 @@ Page({
     // 顺手拉这件单品的穿着数据（不阻塞编辑）
     this.loadGarmentStats(rec.id);
     // 预备当前照片的取色采样（网络图失败则点照取色不可用）
+    const current = actions.latest(this, "editImageRequest");
     this.editPd = null;
-    this.editNatural = null;
     if (rec.photo_url) {
       try {
         if (!this.work) this.work = await img.bindPage("#workCanvas");
-        this.editPd = await this.work.pixels(rec.photo_url, 240);
-        this.editNatural = await this.imageSize(rec.photo_url);
+        const pd = await this.work.pixels(rec.photo_url, 240);
+        if (!current()) return;
+        this.editPd = pd;
       } catch (err) { /* 取色不可用，仅提示 */ }
     }
   },
 
   closeEdit() {
-    this.setData({ editOpen: false, edit: null, newPhotoPath: "", editPickPos: null, editError: "", gStats: null, gStatsBusy: false });
+    if (this.data.editBusy) return;
+    this.statsRequest = null;
+    this.editImageRequest = null;
+    this.setData({ readingPhoto: false, editOpen: false, edit: null, newPhotoPath: "", editPickPos: null, editError: "", gStats: null, gStatsBusy: false });
     this.editPd = null;
-    this.editNatural = null;
   },
 
-  // 这件单品的穿着数据：次数/均分/最近穿/最高分一套/常搭的另一半
   async loadGarmentStats(gid) {
+    const current = actions.latest(this, "statsRequest");
     try {
-      const resp = await api.listRecords(100, gid);
-      const recs = (resp && resp.records) || [];
-      if (!recs.length) { this.setData({ gStats: null, gStatsBusy: false }); return; }
-      let sum = 0, lastAt = "", best = null;
-      const partner = new Map();
-      for (const r of recs) {
-        const sc = Number(r.score) || 0;
-        sum += sc;
-        if (!best || sc > Number(best.score)) best = { score: Math.round(sc), date: (r.created_at || "").slice(0, 10) };
-        if (r.created_at > lastAt) lastAt = r.created_at;
-        for (const g of Array.isArray(r.garments) ? r.garments : []) {
-          if (String(g.id) === String(gid)) continue;
-          const cur = partner.get(String(g.id)) || { id: g.id, name: g.name || (g.color && g.color.name) || "未命名", hex: (g.color && g.color.hex) || "#d8d5cd", n: 0 };
-          cur.n += 1;
-          partner.set(String(g.id), cur);
-        }
-      }
-      const t = lastAt ? new Date(lastAt).getTime() : NaN;
-      const days = isNaN(t) ? null : Math.max(0, Math.floor((Date.now() - t) / 86400000));
-      this.setData({
-        gStats: {
-          n: recs.length,
-          avg: Math.round(sum / recs.length),
-          last: days === null ? "" : days === 0 ? "今天" : days + " 天前",
-          best,
-          mates: Array.from(partner.values()).sort((a, b) => b.n - a.n).slice(0, 3),
-        },
-        gStatsBusy: false,
-      });
+      const { wear } = await api.listRecords(1, gid, { summary: "wear" });
+      if (!current()) return;
+      this.setData({ gStats: wear || null, gStatsBusy: false, gStatsError: "" });
     } catch (err) {
-      this.setData({ gStats: null, gStatsBusy: false });
+      if (current()) this.setData({ gStats: null, gStatsBusy: false, gStatsError: "穿着统计加载失败" });
     }
-  },
-
-  // 点照取色（编辑浮层）
-  async editPickTouchStart(e) {
-    this.editRect = await this.queryRect("#editPickBox");
-    const t = e.touches[0];
-    this.editTouch = { x: t.clientX, y: t.clientY, time: Date.now() };
-  },
-
-  editPickTouchEnd(e) {
-    if (!this.editTouch || !this.editRect) return;
-    const t = e.changedTouches[0];
-    const moved = Math.abs(t.clientX - this.editTouch.x) + Math.abs(t.clientY - this.editTouch.y);
-    const quick = Date.now() - this.editTouch.time < 600;
-    this.editTouch = null;
-    if (moved > 12 || !quick) return;
-    if (!this.editPd || !this.editNatural) {
-      wx.showToast({ title: "这张图暂不能取色", icon: "none" });
-      return;
-    }
-    const pos = this.hitOf(t, this.editRect, this.editNatural);
-    if (!pos) return;
-    const hit = az.pickColor(this.editPd, pos.fx, pos.fy);
-    if (!hit) return;
-    this.setData({ "edit.color": this.colorOfHsl(hit.hsl), editPickPos: { x: pos.px, y: pos.py } });
   },
 
   pickEditLike(e) {
@@ -471,35 +358,31 @@ Page({
 
   // 换照片后重新识色，并刷新取色采样
   chooseEditPhoto() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ["image"],
-      sourceType: ["album", "camera"],
-      sizeType: ["original"],
-      success: async (res) => {
-        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
-        if (!path) return;
-        const color = await this.recognizeColor(path);
-        this.editPd = null;
-        this.editNatural = null;
-        try {
-          if (!this.work) this.work = await img.bindPage("#workCanvas");
-          this.editPd = await this.work.pixels(path, 240);
-          this.editNatural = await this.imageSize(path);
-        } catch (e) { /* 点照取色不可用 */ }
-        this.setData({ newPhotoPath: path, "edit.color": color, editPickPos: null });
-      },
+    if (this.data.editBusy || this.data.readingPhoto) return;
+    img.choosePhoto(async path => {
+      this.setData({ readingPhoto: true, editError: "" });
+      const current = actions.latest(this, "editImageRequest");
+      try {
+        if (!this.work) this.work = await img.bindPage("#workCanvas");
+        const pd = await this.work.pixels(path, 240);
+        if (!current() || !this.data.edit || this.data.editBusy) return;
+        this.editPd = pd;
+        this.setData({ newPhotoPath: path, "edit.color": this.colorOfRegion(az.itemColor(pd)), editPickPos: null });
+      } catch (e) {
+        if (current()) this.setData({ editError: "图片读取失败，请换一张" });
+      } finally {
+        if (current()) this.setData({ readingPhoto: false });
+      }
     });
   },
 
   async saveEdit() {
-    if (this.data.editBusy || !this.data.edit) return;
+    if (this.data.editBusy || this.data.readingPhoto || !this.data.edit) return;
     this.setData({ editBusy: true, editError: "" });
     try {
       let photo;
       if (this.data.newPhotoPath) {
-        if (!this.work) this.work = await img.bindPage("#workCanvas");
-        photo = await this.work.compressToDataUrl(this.data.newPhotoPath);
+        photo = await img.compress(this, this.data.newPhotoPath);
       }
       const ed = this.data.edit;
       await api.updateItem(ed.id, {
@@ -513,7 +396,7 @@ Page({
       });
       this.setData({ editBusy: false });
       this.closeEdit();
-      this.loadList(true);
+      this.loadList();
     } catch (e) {
       this.setData({ editBusy: false, editError: "保存失败：" + e.message });
     }
@@ -521,20 +404,15 @@ Page({
 
   async deleteFromEdit() {
     const ed = this.data.edit;
-    if (!ed) return;
-    const confirm = await new Promise((resolve) =>
-      wx.showModal({
-        title: "删除这件衣服和照片？",
-        confirmText: "删除",
-        confirmColor: "#d5442e",
-        success: (r) => resolve(r.confirm),
-        fail: () => resolve(false),
-      }));
-    if (!confirm) return;
+    if (!ed || this.data.editBusy || !await actions.confirmDelete("删除这件衣服和照片？")) return;
+    this.setData({ editBusy: true, editError: "" });
     try {
       await api.deleteItem(ed.id);
-    } catch (e) { /* 静默，下面统一刷新 */ }
-    this.closeEdit();
-    this.loadList(true);
+      this.setData({ editBusy: false });
+      this.closeEdit();
+      await this.loadList();
+    } catch (e) {
+      this.setData({ editBusy: false, editError: "删除失败：" + e.message });
+    }
   },
 });

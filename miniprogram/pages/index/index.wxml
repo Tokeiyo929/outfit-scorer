@@ -1,7 +1,7 @@
 <view class="wrap">
 
   <!-- 天气卡 -->
-  <view class="card weather-card">
+  <view wx:if="{{stage === 'pick'}}" class="card weather-card">
     <view wx:if="{{weather}}" class="weather-main">
       <text class="weather-icon">{{weather.icon}}</text>
       <text class="weather-temp">{{weather.temp}}°</text>
@@ -33,7 +33,7 @@
   </view>
 
   <!-- 今日已打卡提示 -->
-  <view wx:if="{{todayCount}}" class="today-done">
+  <view wx:if="{{stage === 'pick' && todayCount}}"  class="today-done">
     <text>✅ 今天已打卡 {{todayCount}} 套，再穿一套也行</text>
   </view>
 
@@ -50,6 +50,7 @@
 
   <!-- 选拍照/相册 -->
   <view class="card" wx:if="{{stage === 'pick'}}">
+    <text wx:if="{{topGarment && bottomGarment}}" class="pair-last">已选 {{topGarment.name || topGarment.color.name}} × {{bottomGarment.name || bottomGarment.color.name}}</text>
     <button class="btn-main pick-btn" bindtap="chooseCamera">📷 拍照</button>
     <button class="btn-ghost pick-btn" bindtap="chooseAlbum">🏞 从相册选</button>
     <button class="btn-ghost pick-btn reco-btn" bindtap="openReco">✨ 今日推荐（从仓库挑搭配）</button>
@@ -76,11 +77,10 @@
 
   <!-- 识别前：拖分界线 -->
   <view class="card" wx:if="{{stage === 'preview'}}">
-    <view class="photo-box" id="photoBox" style="height: {{photoBoxH}}px"
-          bindtouchstart="boundaryTouchStart"
-          catchtouchmove="boundaryTouchMove">
+    <view class="photo-box" id="photoBox" style="height: {{photoBoxH}}px">
       <image class="photo" src="{{croppedPath}}" mode="scaleToFill" />
       <view class="cut-line" style="top: {{boundary * 100}}%">
+        <view class="cut-handle" bindtouchstart="boundaryTouchStart" catchtouchmove="boundaryTouchMove"></view>
         <text class="cut-tag">上衣</text>
         <text class="cut-tag below">裤子</text>
       </view>
@@ -93,12 +93,20 @@
     <text class="cancel-link" bindtap="cancelPhoto">取消本次照片</text>
   </view>
 
+  <view wx:if="{{stage === 'saved'}}" class="card">
+    <view class="sheet-title">已保存 · {{score}} 分</view>
+    <image class="saved-photo" src="{{croppedPath}}" mode="aspectFit" />
+    <view class="btn-row">
+      <button class="btn-ghost half-btn" bindtap="goHistory">查看历史</button>
+      <button class="btn-main half-btn" bindtap="cancelPhoto">再拍一套</button>
+    </view>
+  </view>
+
   <!-- 识别后：点照取色 + 结果 -->
   <block wx:if="{{stage === 'result'}}">
     <view class="card">
       <view class="photo-box" id="photoBox" style="height: {{photoBoxH}}px"
             bindtouchstart="photoTouchStart"
-            catchtouchmove="noop"
             bindtouchend="photoTouchEnd">
         <image class="photo" src="{{croppedPath}}" mode="scaleToFill" />
         <view class="cut-line static" style="top: {{boundary * 100}}%"></view>
@@ -122,6 +130,7 @@
               <text class="swatch-name {{topInfo.hsl.l > 0.55 ? 'dark' : ''}}">{{topInfo.name}}</text>
               <text class="swatch-hex {{topInfo.hsl.l > 0.55 ? 'dark' : ''}}">{{topInfo.hex}}</text>
             </block>
+            <text wx:else class="swatch-name none">未识别</text>
           </view>
           <text class="swatch-label">上衣</text>
         </view>
@@ -187,8 +196,9 @@
                 disabled="{{!topInfo || !topGarment || !bottomGarment || saveBusy}}"
                 bindtap="save">{{saveBusy ? '保存中…' : '保存记录'}}</button>
       </view>
-      <text wx:if="{{topInfo && !topGarment || topInfo && !bottomGarment}}" class="garment-hint">上衣、裤子各从仓库选一件单品后才能保存</text>
-      <text wx:if="{{saveState}}" class="save-state {{saveState === '已保存' ? 'ok' : 'fail'}}">{{saveState}}</text>
+      <text wx:if="{{!topInfo}}" class="garment-hint">上衣颜色未识别，请点照片中的上衣取色</text>
+      <text wx:elif="{{!topGarment || !bottomGarment}}" class="garment-hint">上衣、裤子各从仓库选一件单品后才能保存</text>
+      <text wx:if="{{saveState}}" class="save-state fail">{{saveState}}</text>
       <text class="cancel-link" bindtap="cancelPhoto">取消本次照片</text>
     </view>
   </block>
@@ -203,6 +213,7 @@
     <view wx:if="{{garmentBusy}}" class="g-state">
       <text class="state-text">加载中…</text>
     </view>
+    <text wx:elif="{{garmentError}}" class="state-err">{{garmentError}}</text>
     <view wx:elif="{{!garmentOptions.length}}" class="g-state">
       <text class="state-text">仓库里还没有{{garmentPickerSlot === 'top' ? '打底/毛衣/外套' : '裤子'}}</text>
       <button class="btn-main g-go" bindtap="goWardrobe">去仓库新建</button>

@@ -2,79 +2,71 @@
 // 输入是 utils/img.js 产出的像素缓冲 {width, height, data(RGBA, 自顶向下)}
 const cm = require("./colormath");
 
-function px(pd, x, y) {
-  const i = (y * pd.width + x) * 4;
-  return [pd.data[i], pd.data[i + 1], pd.data[i + 2]];
+// 每个色簇只累计 RGB 和数量，不保存逐像素数组。相同数量时保留先出现的色簇。
+function addSample(bins, key, r, g, b) {
+  let bin = bins.get(key);
+  if (!bin) {
+    bin = { r: 0, g: 0, b: 0, n: 0 };
+    bins.set(key, bin);
+  }
+  bin.r += r;
+  bin.g += g;
+  bin.b += b;
+  bin.n++;
 }
 
-function avgOf(arr) {
-  if (!arr.length) return [128, 128, 128];
-  let s0 = 0, s1 = 0, s2 = 0;
-  for (const p of arr) { s0 += p[0]; s1 += p[1]; s2 += p[2]; }
-  const n = arr.length;
-  return [Math.round(s0 / n), Math.round(s1 / n), Math.round(s2 / n)];
+function dominant(bins, total) {
+  let best = null;
+  for (const bin of bins.values()) {
+    if (!best || bin.n > best.n) best = bin;
+  }
+  if (!best) return { rgb: [128, 128, 128], coverage: 0 };
+  const { r, g, b, n } = best;
+  return { rgb: [Math.round(r / n), Math.round(g / n), Math.round(b / n)], coverage: n / total };
 }
 
-// 边缘框定背景色 → 上下半身分簇取主色（与网页端 analyzeImage 一致）
+function background({ width, height, data }) {
+  const bins = new Map();
+  function sample(x, y) {
+    const i = (y * width + x) * 4;
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    addSample(bins, ((r >> 5) << 6) | ((g >> 5) << 3) | (b >> 5), r, g, b);
+  }
+  const edges = n => [0, 1, 2, 3, n - 4, n - 3, n - 2, n - 1].filter(v => v >= 0 && v < n);
+  const xs = edges(width), ys = edges(height);
+  for (let x = 0; x < width; x++) for (const y of ys) sample(x, y);
+  for (let y = 0; y < height; y++) for (const x of xs) sample(x, y);
+  return dominant(bins, width * ys.length + height * xs.length).rgb;
+}
+
+function region(pd, bg, x0, x1, y0, y1, threshold = 46) {
+  const { width, height, data } = pd;
+  const left = Math.trunc(width * x0), right = Math.trunc(width * x1);
+  const start = Math.trunc(height * y0), end = Math.trunc(height * y1);
+  const bins = new Map();
+  for (let y = start; y < end; y++) {
+    for (let x = left; x < right; x++) {
+      const i = (y * width + x) * 4;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      const dr = r - bg[0], dg = g - bg[1], db = b - bg[2];
+      if (dr * dr + dg * dg + db * db < threshold * threshold) continue;
+      const { h, s, v } = cm.rgb2hsv(r, g, b);
+      if (cm.isSkin(h, s, v)) continue;
+      // 饱和度和亮度量化后均为 0..4，各占 3 位。
+      const key = (Math.trunc(h / 20) << 6) | (Math.trunc(s * 4) << 3) | Math.trunc(v * 4);
+      addSample(bins, key, r, g, b);
+    }
+  }
+  const result = dominant(bins, (right - left) * (end - start));
+  if (threshold === 46 && result.coverage < 0.05) return region(pd, bg, x0, x1, y0, y1, 18);
+  return result;
+}
+
 function analyzeImage(pd, boundary) {
-  const w = pd.width, h = pd.height;
-
-  /* 背景色：边缘 4px 框的主色（最大簇均值） */
-  const ys = [0, 1, 2, 3, h - 4, h - 3, h - 2, h - 1].filter((v) => v >= 0 && v < h);
-  const xs = [0, 1, 2, 3, w - 4, w - 3, w - 2, w - 1].filter((v) => v >= 0 && v < w);
-  const bgBins = new Map();
-  for (let x = 0; x < w; x++) for (const y of ys) addBin(bgBins, px(pd, x, y));
-  for (let y = 0; y < h; y++) for (const x of xs) addBin(bgBins, px(pd, x, y));
-  let bgKey = "", bgBest = -1;
-  for (const [k, list] of bgBins) {
-    if (list.length > bgBest) { bgBest = list.length; bgKey = k; }
-  }
-  const bgAvg = avgOf(bgBins.get(bgKey) || []);
-
-  function regionColor(y0, y1, bgThresh) {
-    const bins = new Map();
-    let total = 0;
-    const yStart = Math.trunc(h * y0), yEnd = Math.trunc(h * y1);
-    const xStart = Math.trunc(w * 0.24), xEnd = Math.trunc(w * 0.76);
-    if (yStart < yEnd && xStart < xEnd) {
-      for (let y = yStart; y < yEnd; y++) {
-        for (let x = xStart; x < xEnd; x++) {
-          const p = px(pd, x, y);
-          const hsv = cm.rgb2hsv(p[0], p[1], p[2]);
-          total++;
-          if (cm.colorDist(p, bgAvg) < bgThresh) continue;
-          if (cm.isSkin(hsv.h, hsv.s, hsv.v)) continue;
-          const key = `${Math.trunc(hsv.h / 20)}_${Math.trunc(hsv.s * 4)}_${Math.trunc(hsv.v * 4)}`;
-          let list = bins.get(key);
-          if (!list) { list = []; bins.set(key, list); }
-          list.push(p);
-        }
-      }
-    }
-    let bestKey = "", bestCount = 0;
-    for (const [k, list] of bins) {
-      if (list.length > bestCount) { bestCount = list.length; bestKey = k; }
-    }
-    if (!bestKey) return { rgb: [128, 128, 128], coverage: 0 };
-    return { rgb: avgOf(bins.get(bestKey)), coverage: bestCount / Math.max(1, total) };
-  }
-
-  // 分界线可拖 0.15~0.85，采样带保底 0.06 高（否则贴边时上下装采样区会消失）
-  const topY1 = Math.max(0.28, boundary - 0.04);
-  const botY0 = Math.min(0.82, boundary + 0.04);
-  let top = regionColor(0.22, topY1, 46);
-  let bottom = regionColor(botY0, 0.88, 46);
-  /* 浅色衣料可能贴着浅背景（RGB 距离小于背景阈值），首轮全被当背景时放宽重试 */
-  if (top.coverage < 0.05) top = regionColor(0.22, topY1, 18);
-  if (bottom.coverage < 0.05) bottom = regionColor(botY0, 0.88, 18);
+  const bgAvg = background(pd);
+  const top = region(pd, bgAvg, 0.24, 0.76, 0.22, Math.max(0.28, boundary - 0.04));
+  const bottom = region(pd, bgAvg, 0.24, 0.76, Math.min(0.82, boundary + 0.04), 0.88);
   return { top, bottom, bgAvg };
-}
-
-function addBin(bins, p) {
-  const key = `${p[0] >> 5}_${p[1] >> 5}_${p[2] >> 5}`;
-  let list = bins.get(key);
-  if (!list) { list = []; bins.set(key, list); }
-  list.push(p);
 }
 
 // 照片上取色：7x7 小块平均，容忍压缩噪点。fx/fy 为图片比例坐标 0~1
@@ -100,49 +92,7 @@ function pickColor(pd, fx, fy) {
 
 // 单件衣服主色（仓库页）：边缘框背景 + 全图分簇取主色，避开肤色
 function itemColor(pd) {
-  const w = pd.width, h = pd.height;
-
-  const ys = [0, 1, 2, 3, h - 4, h - 3, h - 2, h - 1].filter((v) => v >= 0 && v < h);
-  const xs = [0, 1, 2, 3, w - 4, w - 3, w - 2, w - 1].filter((v) => v >= 0 && v < w);
-  const bgBins = new Map();
-  for (let x = 0; x < w; x++) for (const y of ys) addBin(bgBins, px(pd, x, y));
-  for (let y = 0; y < h; y++) for (const x of xs) addBin(bgBins, px(pd, x, y));
-  let bgKey = "", bgBest = -1;
-  for (const [k, list] of bgBins) {
-    if (list.length > bgBest) { bgBest = list.length; bgKey = k; }
-  }
-  const bgAvg = avgOf(bgBins.get(bgKey) || []);
-
-  function dominant(bgThresh) {
-    const bins = new Map();
-    let total = 0;
-    const yStart = Math.trunc(h * 0.06), yEnd = Math.trunc(h * 0.94);
-    const xStart = Math.trunc(w * 0.12), xEnd = Math.trunc(w * 0.88);
-    for (let y = yStart; y < yEnd; y++) {
-      for (let x = xStart; x < xEnd; x++) {
-        const p = px(pd, x, y);
-        const hsv = cm.rgb2hsv(p[0], p[1], p[2]);
-        total++;
-        if (cm.colorDist(p, bgAvg) < bgThresh) continue;
-        if (cm.isSkin(hsv.h, hsv.s, hsv.v)) continue;
-        const key = `${Math.trunc(hsv.h / 20)}_${Math.trunc(hsv.s * 4)}_${Math.trunc(hsv.v * 4)}`;
-        let list = bins.get(key);
-        if (!list) { list = []; bins.set(key, list); }
-        list.push(p);
-      }
-    }
-    let bestKey = "", bestCount = 0;
-    for (const [k, list] of bins) {
-      if (list.length > bestCount) { bestCount = list.length; bestKey = k; }
-    }
-    if (!bestKey) return { rgb: [128, 128, 128], coverage: 0 };
-    return { rgb: avgOf(bins.get(bestKey)), coverage: bestCount / Math.max(1, total) };
-  }
-
-  let res = dominant(46);
-  /* 浅色衣料贴浅背景时放宽重试（与 analyzeImage 同策略） */
-  if (res.coverage < 0.05) res = dominant(18);
-  return res;
+  return region(pd, background(pd), 0.12, 0.88, 0.06, 0.94);
 }
 
 module.exports = { analyzeImage, pickColor, itemColor };

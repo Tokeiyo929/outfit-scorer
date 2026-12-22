@@ -1,3 +1,4 @@
+const actions = require("../../utils/actions");
 // 灵感收藏页：收藏喜欢的别人穿搭图，宫格浏览，长按可拿去打分或删除
 const img = require("../../utils/img");
 const api = require("../../utils/api");
@@ -6,6 +7,7 @@ Page({
   data: {
     list: [],
     busy: false,
+    hasMore: false,
     error: "",
 
     // 添加浮层
@@ -19,12 +21,6 @@ Page({
 
   noop() { /* 阻止浮层点击冒泡到遮罩 */ },
 
-  async onReady() {
-    try {
-      this.work = await img.bindPage("#workCanvas");
-    } catch (e) { /* 保存压缩时才会用到 */ }
-  },
-
   onShareAppMessage() {
     const n = this.data.list.length;
     return {
@@ -34,40 +30,41 @@ Page({
   },
 
   onShow() {
-    this.loadList(true);
+    if (this.previewing || this.data.addOpen) {
+      this.previewing = false;
+      return;
+    }
+    this.loadList();
   },
 
   onPullDownRefresh() {
-    this.loadList(true).then(() => wx.stopPullDownRefresh());
+    this.loadList().then(() => wx.stopPullDownRefresh());
   },
 
-  async loadList(force) {
-    if (this.data.busy) return;
-    if (!force && this.data.list.length) return;
+  onReachBottom() {
+    if (this.data.hasMore && !this.data.busy) return this.loadList(true);
+  },
+
+  async loadList(append = false) {
+    const offset = append ? this.data.list.length : 0;
+    const current = actions.latest(this, "listRequest");
     this.setData({ busy: true, error: "" });
     try {
-      const resp = await api.listInspirations(60);
-      this.setData({
-        busy: false,
-        list: resp.inspirations.map((r) => ({ ...r, dateText: api.dateText(r.created_at) })),
-      });
+      const resp = await api.listInspirations(30, offset);
+      if (!current()) return;
+      const batch = resp.inspirations.map(r => ({ ...r, dateText: api.dateText(r.created_at) }));
+      const update = { busy: false, hasMore: !!resp.has_more };
+      if (append) batch.forEach((item, i) => { update["list[" + (offset + i) + "]"] = item; });
+      else update.list = batch;
+      this.setData(update);
     } catch (e) {
-      this.setData({ busy: false, error: "收藏加载失败，检查网络后重试" });
+      if (current()) this.setData({ busy: false, error: "收藏加载失败，检查网络后重试" });
     }
   },
 
   // ---------------- 添加 ----------------
   addInspire() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ["image"],
-      sourceType: ["album", "camera"],
-      sizeType: ["original"],
-      success: (res) => {
-        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
-        if (path) this.setData({ addOpen: true, pendingPath: path, note: "", error: "" });
-      },
-    });
+    img.choosePhoto(path => this.setData({ addOpen: true, pendingPath: path, note: "", error: "" }));
   },
 
   onNoteInput(e) {
@@ -75,6 +72,7 @@ Page({
   },
 
   cancelAdd() {
+    if (this.data.saveBusy) return;
     this.setData({ addOpen: false, pendingPath: "", note: "" });
   },
 
@@ -82,12 +80,11 @@ Page({
     if (this.data.saveBusy || !this.data.pendingPath) return;
     this.setData({ saveBusy: true });
     try {
-      if (!this.work) this.work = await img.bindPage("#workCanvas");
-      const photo = await this.work.compressToDataUrl(this.data.pendingPath);
+      const photo = await img.compress(this, this.data.pendingPath);
       await api.saveInspiration(photo, (this.data.note || "").trim());
       this.setData({ saveBusy: false });
       this.cancelAdd();
-      this.loadList(true);
+      this.loadList();
     } catch (e) {
       this.setData({ saveBusy: false, error: "保存失败：" + e.message });
     }
@@ -98,10 +95,8 @@ Page({
     const id = e.currentTarget.dataset.id;
     const rec = this.data.list.find((r) => String(r.id) === String(id));
     if (!rec || !rec.photo_url) return;
-    wx.previewImage({
-      current: rec.photo_url,
-      urls: this.data.list.filter((r) => r.photo_url).map((r) => r.photo_url),
-    });
+    this.previewing = true;
+    img.preview(rec.photo_url, this.data.list.map(r => r.photo_url).filter(Boolean));
   },
 
   // ---------------- 长按操作 ----------------
@@ -125,9 +120,8 @@ Page({
       src: rec.photo_url,
       success: (res) => {
         wx.hideLoading();
-        const app = getApp();
-        app.globalData.pendingScorePhoto = res.tempFilePath;
-        wx.switchTab({ url: "/pages/index/index" });
+        if (res.path) actions.switchTab("/pages/index/index", "pendingScorePhoto", res.path);
+        else wx.showToast({ title: "取图失败，请重试", icon: "none" });
       },
       fail: () => {
         wx.hideLoading();
@@ -137,18 +131,16 @@ Page({
   },
 
   async removeItem(rec) {
-    const confirm = await new Promise((resolve) =>
-      wx.showModal({
-        title: "删除这张收藏？",
-        confirmText: "删除",
-        confirmColor: "#d5442e",
-        success: (r) => resolve(r.confirm),
-        fail: () => resolve(false),
-      }));
-    if (!confirm) return;
+    if (this.deleting || !await actions.confirmDelete("删除这张收藏？")) return;
+    this.deleting = true;
     try {
       await api.deleteInspiration(rec.id);
-      this.setData({ list: this.data.list.filter((r) => String(r.id) !== String(rec.id)) });
-    } catch (e) { /* 删除失败静默 */ }
+      this.listRequest = null;
+      this.setData({ busy: false, list: this.data.list.filter((r) => String(r.id) !== String(rec.id)) });
+    } catch (e) {
+      wx.showToast({ title: "删除失败，请重试", icon: "none" });
+    } finally {
+      this.deleting = false;
+    }
   },
 });

@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { neonConfig } from "@neondatabase/serverless";
+import worker from "../src/worker.js";
+
+const env = {
+  DATABASE_URL: "postgresql://local:local@localhost/test",
+  COS_SECRET_ID: "local", COS_SECRET_KEY: "local", COS_BUCKET: "test", COS_REGION: "local",
+};
+const db = new PGlite();
+const requests = [];
+const storage = [];
+const photo = "data:image/jpeg;base64,YQ==";
+
+// 保留 Neon 的实际 SQL 构造、参数编码和响应解析，仅把 HTTP 传输接到内存 PostgreSQL。
+async function execute(conn, { query, params }) {
+  const result = await conn.query(query, params, { rowMode: "array" });
+  const rows = result.rows.map(row => row.map(v => {
+    if (v === null) return null;
+    if (v instanceof Date) return v.toISOString();
+    if (typeof v === "boolean") return v ? "t" : "f";
+    return String(v);
+  }));
+  return { fields: result.fields, rows };
+}
+
+test.before(async () => {
+  await db.waitReady;
+  neonConfig.fetchFunction = async (_, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    try {
+      if (!body.queries) return Response.json(await execute(db, body));
+      const results = await db.transaction(async tx => {
+        const rows = [];
+        for (const q of body.queries) rows.push(await execute(tx, q));
+        return rows;
+      });
+      return Response.json({ results });
+    } catch (e) {
+      return Response.json({ message: e.message, code: e.code }, { status: 400 });
+    }
+  };
+  test.mock.method(globalThis, "fetch", async (url, options) => {
+    if (url === "https://aidge.cn-beijing.aliyuncs.com/") {
+      return Response.json({ Success: true, Data: { ImageUrl: "https://local/generated.png" } });
+    }
+    if (url === "https://local/generated.png") return new Response(new Uint8Array([1, 2]), { headers: { "content-type": "image/png" } });
+    storage.push([options.method, new URL(url).pathname]);
+    return new Response(null, { status: 200 });
+  });
+});
+
+test.beforeEach(async () => {
+  await call("items");
+  await db.exec("TRUNCATE outfits, garments, outfit_garments, outfit_tryons, outfit_inspirations RESTART IDENTITY");
+  requests.length = 0;
+  storage.length = 0;
+});
+
+test.after(async () => {
+  test.mock.restoreAll();
+  await db.close();
+});
+
+async function call(path, method = "GET", body, status = 200) {
+  const req = new Request("https://local/api/" + path, { method, body: JSON.stringify(body) });
+  const res = await worker.fetch(req, env);
+  const data = await res.json();
+  assert.equal(res.status, status, JSON.stringify(data));
+  return data;
+}
+
+test("严格路由、日期和图片输入", async () => {
+  await call("records/foo/1", "DELETE", undefined, 404);
+  await call("items/1.5", "DELETE", undefined, 400);
+  await call("records?day=2025-02-29", "GET", undefined, 400);
+  await call("items", "POST", { photo: "data:image/jpeg;base64,!" }, 400);
+  assert.equal(storage.length, 0);
+  assert.equal(requests.length, 0);
+});
+
+test("旧路径兼容，按单品颜色、月份和北京时间筛选后再分页", async () => {
+  const top = await call("garments", "POST", { photo, item: { category: "毛衣", color: { name: "紫" } } });
+  const pants = await call("items", "POST", { photo, item: { category: "裤子" } });
+  const garments = [{ id: top.id, slot: "top" }, { id: pants.id, slot: "bottom" }];
+  const r = await call("outfits", "POST", { photo, record: { garments, score: 67, bottomBad: true } });
+  await db.query("UPDATE outfits SET created_at = '2024-12-31 16:01:00+00' WHERE id = $1", [r.id]);
+  await db.exec("INSERT INTO outfits (created_at, score) SELECT '2025-02-01 00:00+08', n FROM generate_series(1, 100) n");
+  const q = "records?month=2025-01&color=" + encodeURIComponent("紫") + "&garment_id=" + top.id;
+  const { records, has_more } = await call(q + "&photos=outfit&limit=1");
+  assert.equal(has_more, false);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].id, r.id);
+  assert.equal(records[0].garments.length, 2);
+  assert.ok(records[0].photo_url);
+  assert.equal(records[0].garments[0].photo_url, undefined);
+  assert.equal((await call("records?day=2024-12-31")).records.length, 0);
+  assert.equal((await call("records?day=2025-01-01&photos=none")).records[0].photo_url, undefined);
+  const next = await call("records?month=2025-02&sort=score&limit=30&offset=30");
+  assert.equal(next.records[0].score, 70);
+  assert.equal(next.has_more, true);
+  const { wear } = await call("records?summary=wear&garment_id=" + top.id);
+  assert.equal(wear.n, 1);
+  assert.equal(wear.best.date, "2025-01-01");
+  assert.equal(wear.mates[0].id, pants.id);
+  const items = (await call("items")).items;
+  assert.equal(items.find(x => x.id === pants.id).bad_n, 1);
+  assert.equal(items.find(x => x.id === top.id).wear_count, 1);
+});
+
+test("关联失效时保存与编辑一起回滚，旧图保留，新图回收", async () => {
+  const { id, photo_key } = await call("records", "POST", {
+    photo, record: { score: 82, garments: [{ color: { name: "蓝" }, slot: "top" }] },
+  });
+  const bad = { score: 91, garments: [{ id: "999999", slot: "top" }] };
+  await call("records/" + id, "PUT", { photo, ...bad }, 409);
+  const { rows } = await db.query("SELECT score, photo_key, slot FROM outfits JOIN outfit_garments ON outfit_id = id WHERE id = $1", [id]);
+  assert.deepEqual(rows, [{ score: 82, photo_key, slot: "top" }]);
+  assert.equal(storage.at(-1)[0], "DELETE");
+  assert.notEqual(storage.at(-1)[1], "/" + photo_key);
+  await call("records", "POST", { photo, record: bad }, 409);
+  assert.equal((await db.query("SELECT * FROM outfits WHERE score=91 AND photo_key <> ''")).rows.length, 0);
+  await call("records/" + id, "PUT", { photo, score: 77 });
+  assert.deepEqual(storage.at(-1), ["DELETE", "/" + photo_key]);
+  await call("records/" + id, "DELETE");
+  await call("records/" + id, "DELETE", undefined, 404);
+});
+
+test("首页只返回三条摘要，统计在一次 Neon 事务内完成", async () => {
+  await db.exec("INSERT INTO outfits (score) SELECT 80 FROM generate_series(1, 35)");
+  const summary = await call("records?summary=1");
+  assert.equal(summary.records.length, 3);
+  assert.equal(summary.today_count, 35);
+  const before = requests.length;
+  const stats = await call("stats");
+  assert.equal(requests.length - before, 1);
+  assert.equal(stats.recent_scores.length, 20);
+  assert.equal(stats.this_month, 35);
+  assert.equal(stats.streak, 1);
+});
+
+test("收藏和试衣人像可写入并读取，缺图时不调用生成服务", async () => {
+  const inspiration = await call("inspirations", "POST", { photo, note: "冬季" });
+  assert.equal((await call("inspirations")).inspirations[0].note, "冬季");
+  await call("inspirations/" + inspiration.id, "DELETE");
+  await call("tryons/person", "PUT", { photo });
+  assert.ok((await call("tryons/person")).photo_url);
+  const result = await db.query("INSERT INTO garments DEFAULT VALUES RETURNING id");
+  await call("tryons", "POST", { garment_id: String(result.rows[0].id) }, 400);
+  assert.deepEqual((await call("tryons")).items, []);
+});
+
+test("模拟生成服务，试穿结果写入记录并能重新打开", async () => {
+  env.AIDGE_ACCESS_KEY_ID = "test";
+  env.AIDGE_ACCESS_KEY_SECRET = "test";
+  const item = await call("items", "POST", { photo, item: { category: "外套", name: "大衣" } });
+  await call("tryons/person", "PUT", { photo });
+  const result = await call("tryons", "POST", { garment_id: item.id });
+  assert.equal(result.status, "done");
+  assert.ok(result.photo_url);
+  const record = await call("tryons/" + result.id);
+  assert.equal(record.garment_name, "大衣");
+  assert.equal(record.garment_slot, "top");
+  assert.equal((await call("tryons")).items[0].id, record.id);
+});

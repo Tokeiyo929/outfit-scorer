@@ -19,6 +19,7 @@
     </view>
   </view>
 
+  <view wx:if="{{hasMore}}" class="state" bindtap="onReachBottom">{{busy ? '正在加载…' : '加载更多'}}</view>
   <text wx:if="{{error && list.length}}" class="state-err inline-err">{{error}}</text>
 </view>
 

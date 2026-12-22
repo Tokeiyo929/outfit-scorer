@@ -1,8 +1,24 @@
-// 记录 API —— 与 Worker 端契约零改动复用
-// 国内直连自定义域（workers.dev 整域被墙，弃用）
+const { dateText } = require("./dates");
 const BASE = "https://outfit.tuqingyu.xyz";
 
+// 并发相同读取共享请求。写入成功后不再复用写入前的读取。
+const inflight = new Map();
 function request(method, path, body, timeout = 30000) {
+  if (method !== "GET") {
+    return send(method, path, body, timeout).then(result => {
+      inflight.clear();
+      return result;
+    });
+  }
+  if (inflight.has(path)) return inflight.get(path);
+  const pending = send(method, path, body, timeout).finally(() => {
+    if (inflight.get(path) === pending) inflight.delete(path);
+  });
+  inflight.set(path, pending);
+  return pending;
+}
+
+function send(method, path, body, timeout) {
   return new Promise((resolve, reject) => {
     wx.request({
       url: BASE + path,
@@ -25,11 +41,12 @@ function request(method, path, body, timeout = 30000) {
   });
 }
 
-// Postgres int8 经 postgres.js 出来是字符串（"10"），id 直接按 string 用
-// garmentId 可选：只看这件单品参与过的穿搭
-function listRecords(limit = 30, garmentId) {
-  const q = garmentId ? `&garment_id=${encodeURIComponent(garmentId)}` : "";
-  return request("GET", `/api/records?limit=${limit}${q}`);
+function listRecords(limit = 30, garmentId, filters = {}) {
+  const params = { limit, garment_id: garmentId, ...filters };
+  const query = Object.keys(params)
+    .filter(k => params[k] !== undefined && params[k] !== null && params[k] !== "")
+    .map(k => k + "=" + encodeURIComponent(params[k])).join("&");
+  return request("GET", "/api/records?" + query);
 }
 
 function saveRecord(photo, record) {
@@ -45,8 +62,8 @@ function deleteRecord(id) {
 }
 
 // ---------------- 灵感收藏 ----------------
-function listInspirations(limit = 60) {
-  return request("GET", `/api/inspirations?limit=${limit}`);
+function listInspirations(limit = 30, offset = 0) {
+  return request("GET", `/api/inspirations?limit=${limit}&offset=${offset}`);
 }
 
 function saveInspiration(photo, note) {
@@ -63,8 +80,15 @@ function getStats() {
 }
 
 // ---------------- 衣服仓库 ----------------
-function listItems(limit = 60) {
-  return request("GET", `/api/items?limit=${limit}`);
+// 分类、推荐、试穿共享同一份完整衣橱，避免第 61 件起无法选择。
+async function listItems() {
+  const items = [];
+  let page;
+  do {
+    page = await request("GET", "/api/items?limit=100&offset=" + items.length);
+    items.push(...page.items);
+  } while (page.has_more && page.items.length);
+  return { items };
 }
 function saveItem(photo, item) {
   return request("POST", "/api/items", { photo, item });
@@ -93,21 +117,8 @@ function tryonCreate(garmentId, personPhoto) {
   return request("POST", `/api/tryons`, { garment_id: garmentId, person_photo: personPhoto }, 70000);
 }
 
-function tryonGet(id) {
-  return request("GET", `/api/tryons/${id}`);
-}
-
 function listTryons(limit = 30) {
   return request("GET", `/api/tryons?limit=${limit}`);
 }
 
-// "M月d日 HH:mm"，与网页端一致
-function dateText(iso) {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${d.getMonth() + 1}月${d.getDate()}日 ${hh}:${mm}`;
-}
-
-module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, listItems, saveItem, updateItem, deleteItem, getStats, dateText, tryonPersonGet, tryonPersonPut, tryonCreate, tryonGet, listTryons };
+module.exports = { listRecords, saveRecord, updateRecord, deleteRecord, listInspirations, saveInspiration, deleteInspiration, listItems, saveItem, updateItem, deleteItem, getStats, dateText, tryonPersonGet, tryonPersonPut, tryonCreate, listTryons };

@@ -1,10 +1,10 @@
 <view class="wrap">
 
-  <view wx:if="{{busy && !list.length}}" class="state">
+  <view wx:if="{{busy && !itemCount}}" class="state">
     <text class="state-text">加载中…</text>
   </view>
 
-  <view wx:elif="{{!list.length}}" class="state">
+  <view wx:elif="{{!itemCount}}" class="state">
     <text class="state-text">仓库还是空的</text>
     <text class="state-hint">先建单品（拍照自动识色），打卡时从仓库挑今天穿的</text>
     <text wx:if="{{error}}" class="state-err">{{error}}</text>
@@ -49,7 +49,7 @@
         <view class="color-line">
           <view class="dot" style="background: {{item.color.hex}};" />
           <text class="color-name">{{item.displayName}}</text>
-          <text wx:if="{{tryonCats.indexOf(item.category) > -1}}" class="tryon-btn"
+          <text class="tryon-btn"
                 catchtap="goTryon" data-id="{{item.id}}">✨ AI试穿</text>
         </view>
         <text wx:if="{{item.wear_count}}" class="wear" catchtap="goGarmentHistory"
@@ -68,7 +68,7 @@
     </view>
   </block>
 
-  <text wx:if="{{error && list.length}}" class="state-err inline-err">{{error}}</text>
+  <text wx:if="{{error && itemCount}}" class="state-err inline-err">{{error}}</text>
 </view>
 
 <!-- 悬浮添加按钮 -->
@@ -149,10 +149,11 @@
         </view>
       </view>
     </view>
+    <view wx:elif="{{!gStatsBusy && gStatsError}}" class="state-err">{{gStatsError}}</view>
     <view wx:elif="{{!gStatsBusy}}" class="g-stats gs-empty"><text>还没穿过，等你第一套</text></view>
 
     <view class="pick-box edit" id="editPickBox"
-          bindtouchstart="editPickTouchStart" bindtouchend="editPickTouchEnd">
+          bindtouchstart="pickTouchStart" bindtouchend="pickTouchEnd">
       <image class="pick-img" src="{{newPhotoPath || edit.photoUrl}}" mode="aspectFit" />
       <view wx:if="{{editPickPos}}" class="pick-dot"
             style="left: {{editPickPos.x}}px; top: {{editPickPos.y}}px; background: {{edit.color.hex}};"></view>
@@ -200,8 +201,8 @@
 
     <view class="btn-row">
       <button class="btn-ghost half-btn" bindtap="closeEdit">取消</button>
-      <button class="btn-main half-btn" disabled="{{editBusy}}"
-              bindtap="saveEdit">{{editBusy ? '保存中…' : '保存'}}</button>
+      <button class="btn-main half-btn" disabled="{{editBusy || readingPhoto}}"
+              bindtap="saveEdit">{{readingPhoto ? '读取中…' : (editBusy ? '保存中…' : '保存')}}</button>
     </view>
   </view>
 </view>

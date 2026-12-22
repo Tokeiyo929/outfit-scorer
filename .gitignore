@@ -4,3 +4,4 @@ node_modules/
 ci/profiles/*.key
 ci/output/
 .zcode/
+ci/install-git-hook.marker

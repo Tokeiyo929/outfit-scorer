@@ -1,6 +1,8 @@
+const dates = require("../../utils/dates");
+const garments = require("../../utils/garments");
+const actions = require("../../utils/actions");
 // 历史页：列表 / 编辑 / 删除 / 下拉刷新
 const img = require("../../utils/img");
-const cm = require("../../utils/colormath");
 const api = require("../../utils/api");
 
 Page({
@@ -21,8 +23,9 @@ Page({
     dayFilter: null, // { key: 'YYYY-MM-DD', label: 'M月D日' } 点月历打卡日看当天穿搭
 
     // 月份快筛：最近 6 个月 chip，与单品筛选可叠加
-    months: ["全部"],
-    monthFilter: "全部",
+    months: [],
+    monthFilter: "",
+    hasMore: false,
 
     // 编辑浮层换单品的选择器
     garmentPickerOpen: false,
@@ -42,12 +45,6 @@ Page({
 
   noop() { /* 阻止浮层点击冒泡到遮罩 */ },
 
-  async onReady() {
-    try {
-      this.work = await img.bindPage("#workCanvas");
-    } catch (e) { /* 换照片压缩时才会用到 */ }
-  },
-
   onShareAppMessage() {
     const s = this.data.stats;
     return {
@@ -58,51 +55,53 @@ Page({
 
   onShow() {
     // 仓库页「穿了N次」跳过来：带上单品筛选
-    const pending = wx.getStorageSync("historyGarmentFilter");
-    if (pending && pending.id) {
-      wx.removeStorageSync("historyGarmentFilter");
-      this.setData({ garmentFilter: pending });
+    const pending = actions.takePending("historyGarmentFilter");
+    const reset = actions.takePending("resetHistory");
+    if (!pending && !reset && (this.data.editOpen || this.previewing)) {
+      this.previewing = false;
+      return;
     }
-    this.refreshMonths();
-    this.loadHistory(true);
-    this.loadStats();
+    const months = dates.recentMonths();
+    this.setData({ months });
+    if (pending || reset) {
+      this.closeEdit();
+      this.setData({ garmentFilter: pending || null, colorFilter: null, dayFilter: null, monthFilter: "" });
+    }
+    if (!months.some(m => m.key === this.data.monthFilter)) this.setData({ monthFilter: "" });
+    this.refresh();
   },
 
-  // 最近 6 个月的月份 chip（先 setDate(1) 防 31 号 setMonth 跳月）
-  refreshMonths() {
-    const months = ["全部"];
-    const d = new Date();
-    d.setDate(1);
-    for (let i = 0; i < 6; i++) {
-      months.push(`${d.getMonth() + 1}月`);
-      d.setMonth(d.getMonth() - 1);
-    }
-    this.setData({ months });
+  refresh() {
+    return Promise.all([this.loadHistory(true), this.loadStats()]);
   },
 
   switchMonth(e) {
-    this.setData({ monthFilter: e.currentTarget.dataset.m || "全部" });
+    this.setData({ monthFilter: e.currentTarget.dataset.m || "", dayFilter: null });
     this.loadHistory(true);
   },
 
+  onReachBottom() {
+    if (this.data.hasMore && !this.data.busy) return this.loadHistory(false);
+  },
+
   onPullDownRefresh() {
-    Promise.all([this.loadHistory(true), this.loadStats()]).then(() => wx.stopPullDownRefresh());
+    this.refresh().finally(() => wx.stopPullDownRefresh());
   },
 
   // ---------------- 统计仪表盘 ----------------
   // 本月打卡月历：按当月日历生成格子，打卡日高亮，今天描边
   buildCalendar(monthDaysList) {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
+    const now = dates.beijingDate();
+    const y = now.getUTCFullYear();
+    const m = now.getUTCMonth();
     const firstDow = (new Date(y, m, 1).getDay() + 6) % 7; // 周一开头：0=周一
     const dim = new Date(y, m + 1, 0).getDate();
     const set = new Set(monthDaysList || []);
     const cells = [];
-    for (let i = 0; i < firstDow; i++) cells.push({ empty: true });
+    for (let i = 0; i < firstDow; i++) cells.push({ empty: true, cellId: "empty" + i });
     for (let d = 1; d <= dim; d++) {
       const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      cells.push({ d, key, on: set.has(key), today: d === now.getDate() });
+      cells.push({ d, key, cellId: key, on: set.has(key), today: d === now.getUTCDate() });
     }
     return cells;
   },
@@ -114,7 +113,7 @@ Page({
     const cur = this.data.dayFilter;
     if (cur && cur.key === key) { this.clearDayFilter(); return; }
     const [, mm, dd] = key.split("-");
-    this.setData({ dayFilter: { key, label: `${Number(mm)}月${Number(dd)}日` } });
+    this.setData({ monthFilter: "", dayFilter: { key, label: `${Number(mm)}月${Number(dd)}日` } });
     this.loadHistory(true);
   },
 
@@ -124,22 +123,24 @@ Page({
   },
 
   async loadStats() {
+    const current = actions.latest(this, "statsRequest");
     try {
       const s = await api.getStats();
+      if (!current()) return;
       // 趋势：有前 30 天数据才算涨跌，否则不显示方向
       this.setData({
         stats: { ...s, trendUp: s.prior_avg > 0 ? s.recent_avg >= s.prior_avg : null },
         calCells: this.buildCalendar(s.month_days_list),
         // 分数趋势迷你条：高度按分数占比，三档配色与记录卡徽章一致
-        sparkBars: (s.recent_scores || []).map((r) => ({
-          h: Math.max(8, Math.round((r.score / 100) * 100)),
+        sparkBars: (s.recent_scores || []).map((r, index) => ({
+          index, h: Math.max(8, Math.round((r.score / 100) * 100)),
           lv: r.score <= 33 ? 0 : (r.score <= 66 ? 1 : 2),
           tip: `${r.d} 打了${r.score}分`,
         })),
         statsError: "",
       });
     } catch (e) {
-      this.setData({ statsError: "统计加载失败，下拉可重试" });
+      if (current()) this.setData({ statsError: "统计加载失败，下拉可重试" });
     }
   },
 
@@ -173,78 +174,69 @@ Page({
     this.loadHistory(true);
   },
 
-  async loadHistory(force) {
-    if (this.data.busy) return;
-    if (!force && this.data.records.length) return;
-    this.setData({ busy: true, error: "" });
+  async loadHistory(reset) {
+    const current = actions.latest(this, "historyRequest");
+    const { garmentFilter, colorFilter, dayFilter, monthFilter, records } = this.data;
+    const offset = reset ? 0 : records.length;
+    this.setData({ busy: true, error: "", ...(reset ? { records: [], hasMore: false } : {}) });
     try {
-      const f = this.data.garmentFilter;
-      // 选了月份/某天就多拉点再前端过滤（单月一般不满 30 条）
-      const limit = (this.data.dayFilter || this.data.monthFilter !== "全部") ? 100 : 30;
-      const resp = await api.listRecords(limit, f ? f.id : undefined);
-      let recs = resp.records;
-      // 当天筛选优先于月份筛选（点月历格子进来就是看某天的）
-      if (this.data.dayFilter) {
-        const want = this.data.dayFilter.key;
-        recs = recs.filter((r) => {
-          const d = new Date(r.created_at);
-          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-          return key === want;
-        });
-      } else if (this.data.monthFilter !== "全部") {
-        recs = recs.filter((r) => `${new Date(r.created_at).getMonth() + 1}月` === this.data.monthFilter);
-      }
-      // 颜色筛选：记录的上衣/裤子或附加单品的颜色名对上就算
-      if (this.data.colorFilter) {
-        const want = this.data.colorFilter.name;
-        recs = recs.filter((r) => {
-          const names = [(r.top && r.top.name) || "", (r.bottom && r.bottom.name) || ""]
-            .concat((r.garments || []).map((g) => g.color_name || g.name || ""));
-          return names.indexOf(want) !== -1;
-        });
-      }
-      this.setData({
-        busy: false,
-        // 评分高在前；同分时新的在前
-        records: recs
-          .map((r) => {
-            // 关联单品 id：记录卡点名字跳该单品的穿搭历史
-            const gs = Array.isArray(r.garments) ? r.garments : [];
-            const tg = gs.find((g) => (g.category || "打底") !== "裤子") || {};
-            const bg = gs.find((g) => (g.category || "") === "裤子") || {};
-            return {
-              ...r,
-              dateText: api.dateText(r.created_at),
-              // 三档配色：0-33 红、34-66 黄、67-100 绿
-              scoreLevel: r.score <= 33 ? 0 : (r.score <= 66 ? 1 : 2),
-              topId: tg.id || 0,
-              topCat: tg.category || "上衣",
-              bottomId: bg.id || 0,
-              bottomCat: bg.category || "裤子",
-            };
-          })
-          .sort((a, b) => b.score - a.score || b.created_at.localeCompare(a.created_at)),
+      const resp = await api.listRecords(30, garmentFilter && garmentFilter.id, {
+        offset, month: monthFilter, day: dayFilter && dayFilter.key, color: colorFilter && colorFilter.name,
+        photos: "outfit", sort: "score",
       });
+      if (!current()) return;
+      const batch = resp.records.map(r => {
+        const top = garments.garmentAt(r.garments, "top") || {};
+        const bottom = garments.garmentAt(r.garments, "bottom") || {};
+        return {
+          ...r, dateText: dates.dateText(r.created_at),
+          scoreLevel: r.score <= 33 ? 0 : (r.score <= 66 ? 1 : 2),
+          topId: top.id || 0, topCat: top.category || "上衣",
+          bottomId: bottom.id || 0, bottomCat: bottom.category || "裤子",
+          topLabel: top.name || (top.color && top.color.name) || (r.top && r.top.name) || "上衣",
+          bottomLabel: bottom.name || (bottom.color && bottom.color.name) || (r.bottom && r.bottom.name) || "裤子",
+        };
+      });
+      const update = { busy: false, hasMore: !!resp.has_more };
+      if (reset) update.records = batch;
+      else batch.forEach((item, i) => { update["records[" + (offset + i) + "]"] = item; });
+      this.setData(update);
     } catch (e) {
-      this.setData({ busy: false, error: "记录加载失败，检查网络后重试" });
+      if (current()) this.setData({ busy: false, error: "记录加载失败，点此重试" });
     }
   },
 
-  async deleteRecord(e) {
-    const id = e.currentTarget.dataset.id;
-    const confirm = await new Promise((resolve) =>
-      wx.showModal({
-        title: "删除这条记录和照片？",
-        confirmText: "删除",
-        confirmColor: "#d5442e",
-        success: (r) => resolve(r.confirm),
-        fail: () => resolve(false),
-      }));
-    if (!confirm) return;
+  retryHistory() {
+    this.loadHistory(!this.data.records.length);
+  },
+
+  previewRecord(e) {
+    this.previewing = true;
+    img.preview(e.currentTarget.dataset.url, this.data.records.map(r => r.photo_url).filter(Boolean));
+  },
+
+  deleteRecord(e) {
+    return this.removeRecord(e.currentTarget.dataset.id);
+  },
+
+  async removeRecord(id) {
+    if (this.deleting || this.data.editBusy) return;
+    this.deleting = true;
     try {
+      if (!await actions.confirmDelete("删除这条记录和照片？")) return;
+      this.setData({ editBusy: true, editError: "" });
       await api.deleteRecord(id);
-      this.setData({ records: this.data.records.filter((r) => String(r.id) !== String(id)) });
-    } catch (err) { /* 删除失败静默 */ }
+      this.setData({ editBusy: false });
+      if (this.data.editOpen) this.closeEdit();
+      await this.refresh();
+    } catch (e) {
+      const title = "删除失败：" + e.message;
+      if (this.data.editOpen) this.setData({ editError: title });
+      else wx.showToast({ title, icon: "none" });
+    } finally {
+      this.deleting = false;
+      this.setData({ editBusy: false });
+    }
   },
 
   // ---------------- 编辑浮层 ----------------
@@ -266,19 +258,18 @@ Page({
         topLike: rec.top_like,
         bottomLike: rec.bottom_like,
         photoUrl: rec.photo_url || "",
-        topName: rec.top.name,
-        bottomName: rec.bottom.name,
-        // 记录当前关联的单品 id，换单品时替换
-        topId: (garments.find((g) => (g.category || "打底") !== "裤子") || {}).id || 0,
-        bottomId: (garments.find((g) => (g.category || "") === "裤子") || {}).id || 0,
-        garmentText: garments
-          .map((g) => `${g.category}·${g.name || (g.color && g.color.name) || ""}`)
-          .join(" × "),
+        topName: rec.topId ? rec.topLabel : "",
+        bottomName: rec.bottomId ? rec.bottomLabel : "",
+        topId: rec.topId, bottomId: rec.bottomId,
+        otherGarments: garments.filter(g => g.id !== rec.topId && g.id !== rec.bottomId)
+          .map(g => ({ id: g.id, slot: g.slot || "" })),
       },
     });
   },
 
   closeEdit() {
+    if (this.data.editBusy) return;
+    this.pickerRequest = null;
     this.setData({ editOpen: false, edit: null, newPhotoPath: "", editError: "", garmentPickerOpen: false });
   },
 
@@ -308,45 +299,12 @@ Page({
   },
 
   chooseEditPhoto() {
-    wx.chooseMedia({
-      count: 1,
-      mediaType: ["image"],
-      sourceType: ["album", "camera"],
-      sizeType: ["original"],
-      success: (res) => {
-        const path = res.tempFiles && res.tempFiles[0] && res.tempFiles[0].tempFilePath;
-        if (path) this.setData({ newPhotoPath: path });
-      },
-    });
+    if (!this.data.editBusy) img.choosePhoto(path => this.setData({ newPhotoPath: path }));
   },
 
   // ---------------- 编辑浮层换单品 ----------------
-  async openEditGarmentPicker(e) {
-    const slot = e.currentTarget.dataset.slot === "bottom" ? "bottom" : "top";
-    this.setData({ garmentPickerOpen: true, garmentPickerSlot: slot, garmentBusy: true, garmentOptions: [] });
-    try {
-      const resp = await api.listItems(100);
-      // 上衣槽收打底/毛衣/外套，裤子槽只收裤子
-      const cats = slot === "bottom" ? ["裤子"] : ["打底", "毛衣", "外套"];
-      const options = resp.items
-        .filter((it) => cats.includes(it.category || "打底"))
-        .map((it) => ({
-          id: it.id,
-          name: it.name || (it.color && it.color.name) || "未命名",
-          category: it.category || "",
-          hex: (it.color && it.color.hex) || "#808080",
-          photo_url: it.photo_url || "",
-          wear_count: it.wear_count || 0,
-        }));
-      if (this.data.garmentPickerOpen) this.setData({ garmentBusy: false, garmentOptions: options });
-    } catch (err) {
-      if (this.data.garmentPickerOpen) this.setData({ garmentBusy: false });
-    }
-  },
-
-  closeEditGarmentPicker() {
-    this.setData({ garmentPickerOpen: false });
-  },
+  openEditGarmentPicker: garments.openPicker,
+  closeEditGarmentPicker: garments.closePicker,
 
   pickEditGarment(e) {
     const id = e.currentTarget.dataset.id;
@@ -362,7 +320,7 @@ Page({
       "edit.bottomName": bottomName,
       "edit.topId": isBottom ? ed.topId : g.id,
       "edit.bottomId": isBottom ? g.id : ed.bottomId,
-      "edit.garmentText": `上衣·${topName} × 裤子·${bottomName}`,
+      "edit.changed": true,
     });
   },
 
@@ -372,8 +330,7 @@ Page({
     try {
       let photo;
       if (this.data.newPhotoPath) {
-        if (!this.work) this.work = await img.bindPage("#workCanvas");
-        photo = await this.work.compressToDataUrl(this.data.newPhotoPath);
+        photo = await img.compress(this, this.data.newPhotoPath);
       }
       const ed = this.data.edit;
       const body = {
@@ -385,38 +342,23 @@ Page({
         bottomLike: ed.bottomLike,
         photo,
       };
-      // 两件单品都在时才替换组成（老记录可能没关联单品）
-      if (ed.topId && ed.bottomId) {
+      if (ed.changed) {
         body.garments = [
+          ...ed.otherGarments,
           { id: ed.topId, slot: "top" },
           { id: ed.bottomId, slot: "bottom" },
-        ];
+        ].filter(g => g.id);
       }
       await api.updateRecord(ed.id, body);
       this.setData({ editBusy: false });
       this.closeEdit();
-      this.loadHistory(true);
+      await this.refresh();
     } catch (e) {
       this.setData({ editBusy: false, editError: "保存失败：" + e.message });
     }
   },
 
-  async deleteFromEdit() {
-    const ed = this.data.edit;
-    if (!ed) return;
-    const confirm = await new Promise((resolve) =>
-      wx.showModal({
-        title: "删除这条记录和照片？",
-        confirmText: "删除",
-        confirmColor: "#d5442e",
-        success: (r) => resolve(r.confirm),
-        fail: () => resolve(false),
-      }));
-    if (!confirm) return;
-    try {
-      await api.deleteRecord(ed.id);
-    } catch (e) { /* 同列表删除，静默 */ }
-    this.closeEdit();
-    this.loadHistory(true);
+  deleteFromEdit() {
+    if (this.data.edit) return this.removeRecord(this.data.edit.id);
   },
 });
