@@ -4,6 +4,12 @@ on:
     branches: [main]
     paths: ["ios/**", "tests/**", ".github/workflows/build-ios.yml"]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Xcode runner
+        type: choice
+        options: [macos-latest, macos-15, macos-15-intel, macos-26-intel]
+        default: macos-latest
 permissions:
   contents: read
 jobs:
@@ -21,7 +27,8 @@ jobs:
         timeout-minutes: 2
         run: /tmp/outfit-tests
   build:
-    runs-on: macos-15
+    needs: core
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
