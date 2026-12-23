@@ -77,6 +77,7 @@ struct ItemEditor: View {
     @State private var note: String
     @State private var color: Swatch?
     @State private var image: UIImage?
+    @State private var original: UIImage?
     @State private var wear: Wear?
     @State private var busy = false
     @State private var confirm = false
@@ -95,15 +96,15 @@ struct ItemEditor: View {
     var body: some View {
         Form {
             Section {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 280)
+                if let preview = image ?? original {
+                    Image(uiImage: preview).resizable().scaledToFit()
                         .overlay {
                             GeometryReader { proxy in
                                 Color.clear.contentShape(Rectangle()).onTapGesture { point in
-                                    color = image.pixels()?.pick(x: point.x/proxy.size.width, y: point.y/proxy.size.height)
+                                    color = preview.pixels()?.pick(x: point.x/proxy.size.width, y: point.y/proxy.size.height)
                                 }
                             }
-                        }
+                        }.frame(maxHeight: 280)
                 } else if let url = item?.photoUrl {
                     RemotePhoto(url: url, fit: true).frame(height: 240)
                 }
@@ -155,6 +156,9 @@ struct ItemEditor: View {
             guard let item else { return }
             let response: WearResponse? = try? await store.api.get("records", ["summary": "wear", "garment_id": item.id.description])
             wear = response?.wear
+        }
+        .task(id: item?.photoUrl) {
+            if let url = item?.photoUrl { original = try? await store.api.image(url).rendered(maxEdge: 1600) }
         }
     }
 

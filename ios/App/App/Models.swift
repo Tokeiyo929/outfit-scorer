@@ -31,7 +31,8 @@ enum Beijing {
     }
 
     static func parse(_ value: String) -> Date? {
-        (try? Date(value, strategy: .iso8601.includingFractionalSeconds())) ?? (try? Date(value, strategy: .iso8601))
+        (try? Date(value, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+            ?? (try? Date(value, strategy: .iso8601))
     }
 
     static func label(_ value: String) -> String {

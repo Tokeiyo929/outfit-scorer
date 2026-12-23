@@ -107,6 +107,7 @@ struct WeatherView: View {
             }
             Button("使用当前位置", systemImage: "location") { model.locate(store.api) }
             if let forecast = model.forecast {
+                Text(hint(forecast.current)).font(.callout)
                 let days = forecast.daily
                 ForEach(0..<min(3, days.weather_code.count, days.temperature_2m_min.count, days.temperature_2m_max.count), id: \.self) { i in
                     LabeledContent(["今天", "明天", "后天"][i] + " · " + condition(days.weather_code[i]),
@@ -135,6 +136,23 @@ struct WeatherView: View {
         case 71...77, 85...86: return "雪"
         case 95...: return "雷雨"
         default: return "雨"
+        }
+    }
+
+    private func hint(_ current: WeatherModel.Forecast.Current) -> String {
+        let clothing: String
+        switch current.apparent_temperature {
+        case ..<0: clothing = "建议穿厚羽绒服和保暖内搭"
+        case ..<8: clothing = "建议穿大衣或厚外套"
+        case ..<15: clothing = "建议穿夹克或薄外套"
+        case ..<22: clothing = "建议穿长袖或薄外套"
+        case ..<28: clothing = "建议穿短袖或薄长袖"
+        default: clothing = "建议穿透气短袖"
+        }
+        switch condition(current.weather_code) {
+        case "雨", "雷雨": return clothing + "，出门记得带伞。"
+        case "雪": return clothing + "，下雪注意防滑。"
+        default: return clothing + "。"
         }
     }
 }

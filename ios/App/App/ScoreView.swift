@@ -62,6 +62,8 @@ struct ScoreView: View {
     @State private var notice: Notice?
     @State private var busy = false
     @State private var error: String?
+    @State private var lastWorn: String?
+    @AppStorage("streakShown") private var streakShown = ""
 
     var body: some View {
         @Bindable var store = store
@@ -76,6 +78,7 @@ struct ScoreView: View {
                     }.buttonStyle(.borderless)
                 }
                 RatingForm(draft: $store.draft)
+                if let lastWorn { Text("这套搭配上次穿于 \(lastWorn)").font(.callout) }
                 Section {
                     Button {
                         Task { await save() }
@@ -137,6 +140,15 @@ struct ScoreView: View {
         .disabled(busy)
         .navigationTitle("穿搭打分")
         .task(id: store.version) { await load() }
+        .task(id: [store.draft.topID, store.draft.bottomID]) {
+            lastWorn = nil
+            guard let top = store.draft.topID, let bottom = store.draft.bottomID else { return }
+            let query = ["garment_id": top.description, "limit": "50", "photos": "none"]
+            let page: RecordPage? = try? await store.api.get("records", query)
+            if !Task.isCancelled, let match = page?.records.first(where: { $0.garment("bottom")?.id == bottom }) {
+                lastWorn = Beijing.label(match.createdAt)
+            }
+        }
         .refreshable { await load(); await store.loadItems() }
         .notice($notice)
     }
@@ -159,7 +171,17 @@ struct ScoreView: View {
             clear()
             store.version += 1
             notice = Notice("已保存穿搭")
+            Task { await checkStreak() }
         } catch { notice = Notice(error.localizedDescription) }
+    }
+
+    private func checkStreak() async {
+        guard let stats: Stats = try? await store.api.get("stats"),
+              [7, 14, 30, 60, 100, 200, 365].contains(stats.streak) else { return }
+        let key = Beijing.key(Date())
+        guard streakShown != key else { return }
+        streakShown = key
+        notice = Notice("已连续记录 \(stats.streak) 天穿搭！")
     }
 }
 
