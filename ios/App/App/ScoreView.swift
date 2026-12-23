@@ -119,11 +119,11 @@ struct ScoreView: View {
                 if let summary = store.summary {
                     Section {
                         if !summary.records.isEmpty {
-                            HStack {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
                                 ForEach(summary.records) { record in
                                     Button { store.history() } label: {
-                                        RemotePhoto(url: record.photoUrl)
-                                            .frame(height: 120)
+                                        RemotePhoto(url: record.photoUrl, fit: true)
+                                            .aspectRatio(0.75, contentMode: .fit)
                                             .overlay(alignment: .bottomTrailing) {
                                                 Text("\(record.score) 分").font(.caption.bold())
                                                     .padding(6).background(.regularMaterial, in: Capsule()).padding(5)

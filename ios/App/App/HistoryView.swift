@@ -228,6 +228,7 @@ struct ReportView: View {
 
     private func rank(_ title: String, _ entries: [Stats.Rank]) -> some View {
         Section(title) {
+            if entries.isEmpty { Text("暂无记录").foregroundStyle(.secondary) }
             ForEach(entries) { entry in
                 Button {
                     store.history(entry.id)

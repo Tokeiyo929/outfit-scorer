@@ -78,6 +78,7 @@ struct ItemEditor: View {
     @State private var color: Swatch?
     @State private var image: UIImage?
     @State private var original: UIImage?
+    @State private var previewError: String?
     @State private var wear: Wear?
     @State private var busy = false
     @State private var confirm = false
@@ -104,9 +105,12 @@ struct ItemEditor: View {
                                     color = preview.pixels()?.pick(x: point.x/proxy.size.width, y: point.y/proxy.size.height)
                                 }
                             }
-                        }.frame(maxHeight: 280)
-                } else if let url = item?.photoUrl {
-                    RemotePhoto(url: url, fit: true).frame(height: 240)
+                        }.frame(maxWidth: .infinity, maxHeight: 280)
+                } else if let previewError {
+                    LoadError(message: previewError, retry: loadOriginal)
+                } else if item?.photoUrl != nil {
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+                        .accessibilityLabel("加载单品照片")
                 }
                 PhotoInput { photo in image = photo; color = photo.pixels()?.item() }
                 if let color {
@@ -157,9 +161,14 @@ struct ItemEditor: View {
             let response: WearResponse? = try? await store.api.get("records", ["summary": "wear", "garment_id": item.id.description])
             wear = response?.wear
         }
-        .task(id: item?.photoUrl) {
-            if let url = item?.photoUrl { original = try? await store.api.image(url).rendered(maxEdge: 1600) }
-        }
+        .task(id: item?.photoUrl) { await loadOriginal() }
+    }
+
+    private func loadOriginal() async {
+        guard let url = item?.photoUrl else { return }
+        previewError = nil
+        do { original = try await store.api.image(url).rendered(maxEdge: 1600) }
+        catch { if !Task.isCancelled { previewError = error.localizedDescription } }
     }
 
     private func save(delete: Bool = false) async {
