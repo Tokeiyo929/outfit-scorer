@@ -147,6 +147,12 @@ final class FixtureProtocol: URLProtocol {
     }
 
     private static func tour(_ s: Store) async throws {
+        // A cold simulator can still be showing SpringBoard when the first API calls finish.
+        try await wait("foreground") {
+            UIApplication.shared.applicationState == .active &&
+                UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive }
+        }
+        try await Task.sleep(for: .seconds(4))
         try await shot("home") { s.summary != nil && s.items.count == 3 }
         s.showingSuggestions = true
         try await shot("suggestions")
