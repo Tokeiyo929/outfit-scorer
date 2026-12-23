@@ -1,0 +1,194 @@
+#if DEBUG
+import UIKit
+
+final class FixtureProtocol: URLProtocol {
+    static func session() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [FixtureProtocol.self]
+        return URLSession(configuration: config)
+    }
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    static let photo = "https://fixture.invalid/photo"
+    static let date = "2026-12-20T21:35:00.000Z"
+    static let blue = ["name":"牛仔蓝", "hex":"#5972A0", "hsl":"hsl(219,28,49%)"]
+    static let white = ["name":"米白", "hex":"#F3EEE1", "hsl":"hsl(43,43,92%)"]
+    static let garments: [[String: Any]] = [
+        ["id":"12", "category":"毛衣", "name":"燕麦色宽松高领毛衣", "color":white, "like_level":2, "wear_count":5,
+         "note":"适合叠穿", "location":"左边第二格", "created_at":date, "photo_url":photo + "/top"],
+        ["id":13, "category":"裤子", "name":"直筒牛仔裤", "color":blue, "like_level":1, "wear_count":2, "created_at":date, "photo_url":photo + "/bottom"],
+        ["id":14, "category":"外套", "name":"", "color":blue, "like_level":0, "wear_count":0, "created_at":date]
+    ]
+    static let record: [String: Any] = [
+        "id":"1", "score":88, "top":white, "bottom":blue, "grade":"协调", "sub":"深浅过渡自然",
+        "created_at":date, "photo_url":photo, "comment":"针织衫配直筒裤，适合周末出门。\n下次试试配一双浅色鞋。",
+        "top_bad":false, "bottom_bad":false, "top_like":true, "bottom_like":false, "garments":Array(garments.prefix(2))
+    ]
+    static let report: [String: Any] = [
+        "total":18, "this_month":7, "avg_score":82, "best_score":96, "streak":3, "month_avg":86, "month_days":6,
+        "recent_avg":87, "prior_avg":76, "bad_top":0, "bad_bottom":1, "month_days_list":["2026-12-01","2026-12-20"],
+        "recent_scores":[65,80,76,96,88].map { ["d":"12-20","score":$0] as [String: Any] },
+        "month_best":["score":96, "date":"12-20", "comment":"很舒服"] as [String: Any],
+        "yearly":["year":2026, "total":18, "avg_score":82],
+        "top":[["id":"12","name":"毛衣","wear_count":5,"avg_score":85] as [String: Any]], "idle":[], "bad":[],
+        "colors":[["name":"牛仔蓝", "n":3, "avg_score":86] as [String: Any]]
+    ]
+
+    static func image(_ path: String) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: 320, height: 420), format: format).image { ctx in
+            UIColor(red: 0.89, green: 0.87, blue: 0.84, alpha: 1).setFill()
+            ctx.fill(CGRect(x: 0, y: 0, width: 320, height: 420))
+            func shape(_ points: [(Int,Int)], _ color: UIColor) {
+                let path = UIBezierPath()
+                for (i, p) in points.enumerated() {
+                    let point = CGPoint(x: p.0, y: p.1)
+                    if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                path.close()
+                color.setFill()
+                path.fill()
+            }
+            let pants = UIColor(red: 0.24, green: 0.36, blue: 0.59, alpha: 1)
+            if !path.hasSuffix("top") {
+                if path.hasSuffix("bottom") { ctx.cgContext.translateBy(x: 0, y: -95) }
+                shape([(95,190),(225,190),(231,390),(171,390),(160,263),(149,390),(89,390)], pants)
+            }
+            if !path.hasSuffix("bottom") {
+                if path.hasSuffix("top") { ctx.cgContext.translateBy(x: 0, y: 88) }
+                shape([(20,100),(125,32),(160,55),(195,32),(300,100),(267,158),(230,135),(230,216),(90,216),(90,135),(53,158)], .white)
+            }
+        }
+    }
+
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let path = url.path
+        let json: [String: Any]
+        let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        let summary = query?.first { $0.name == "summary" }?.value
+        switch (request.httpMethod, path) {
+        case ("GET", "/api/items"): json = ["items":Self.garments, "has_more":false]
+        case ("GET", "/api/records") where summary == "wear":
+            json = ["wear":["n":5, "avg":82, "last":"前天", "best":["score":96,"date":"2026-12-20"] as [String:Any], "mates":[]] as [String:Any]]
+        case ("GET", "/api/records"): json = ["records":[Self.record], "has_more":false, "today_count":1]
+        case ("GET", "/api/stats"): json = Self.report
+        case ("GET", "/api/inspirations"):
+            json = ["has_more":false, "inspirations":[["id":"7","note":"通勤搭配","photo_url":Self.photo,"created_at":Self.date],
+                                                        ["id":"8","note":"周末 · 高腰直筒裤与浅色针织","photo_url":Self.photo+"/bottom","created_at":Self.date]]]
+        case ("GET", "/api/tryons/person"): json = ["photo_url":Self.photo]
+        case ("GET", "/api/tryons"): json = ["items":[["id":"91","status":"done","error":"","garment_name":"毛衣","photo_url":Self.photo,"created_at":Self.date]]]
+        case ("POST", "/api/records"): json = ["ok":true, "id":"40"]
+        case ("GET", _) where url.host == "fixture.invalid":
+            respond(Self.image(path).pngData()!, url)
+            return
+        default: client?.urlProtocol(self, didFailWithError: URLError(.unsupportedURL)); return
+        }
+        respond(try! JSONSerialization.data(withJSONObject: json), url)
+    }
+
+    private func respond(_ data: Data, _ url: URL) {
+        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+@MainActor enum Diagnostics {
+    static var enabled: Bool { CommandLine.arguments.contains("-autoTest") || CommandLine.arguments.contains("-autoSmoke") }
+    static let directory = FileManager.default.temporaryDirectory.appending(path: "diagnostics")
+
+    static func run(_ store: Store) async {
+        guard enabled else { return }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            if CommandLine.arguments.contains("-autoTest") { try await test(store.api) }
+            else { try await tour(store) }
+            try "pass".write(to: directory.appending(path: "done"), atomically: true, encoding: .utf8)
+        } catch {
+            try? String(describing: error).write(to: directory.appending(path: "failure"), atomically: true, encoding: .utf8)
+        }
+    }
+
+    private static func test(_ api: API) async throws {
+        let items = try await api.wardrobe()
+        let page: RecordPage = try await api.get("records")
+        guard let record = page.records.first, items.count == 3 else { throw Problem("fixture") }
+        var draft = Draft(record)
+        draft.setImage(FixtureProtocol.image("/photo"))
+        guard draft.top?.name == "白色", draft.bottom?.rgb.b ?? 0 > 100,
+              draft.topID == items[0].id, draft.bottomID == items[1].id, draft.topMark == "喜欢",
+              !Suggestion.rank(items: items, records: page.records, feels: 5).isEmpty else { throw Problem("draft or recommendations") }
+        let result = try await api.write("records", "POST", draft.createPayload())
+        guard result.id?.value == 40 else { throw Problem("create") }
+        do {
+            let _: Summary = try await api.get("unknown")
+            throw Problem("unexpected network fallback")
+        } catch is URLError {}
+    }
+
+    private static func wait(_ name: String, until ready: () -> Bool) async throws {
+        for _ in 0..<200 {
+            if ready() { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        throw Problem("Timeout: \(name)")
+    }
+
+    private static func shot(_ name: String, ready: () -> Bool = { true }) async throws {
+        try await wait(name, until: ready)
+        try await Task.sleep(for: .milliseconds(850))
+        try name.write(to: directory.appending(path: "now-" + name), atomically: true, encoding: .utf8)
+        try await wait("ack-" + name) { FileManager.default.fileExists(atPath: directory.appending(path: "ack-" + name).path) }
+    }
+
+    private static func tour(_ s: Store) async throws {
+        try await shot("home") { s.summary != nil && s.items.count == 3 }
+        s.showingSuggestions = true
+        try await shot("suggestions")
+        s.showingSuggestions = false
+        try await Task.sleep(for: .seconds(1))
+        let image = FixtureProtocol.image("/photo")
+        s.source = image
+        s.cropping = true
+        try await shot("crop")
+        s.cropping = false
+        s.draft.setImage(image)
+        try await shot("analysis")
+        s.tab = .closet
+        try await shot("wardrobe")
+        s.editor = s.items.first
+        try await shot("garment")
+        s.editor = nil
+        try await Task.sleep(for: .seconds(1))
+        s.addItem = true
+        try await shot("add-item")
+        s.addItem = false
+        s.tab = .ideas
+        try await shot("ideas") { !s.ideas.isEmpty }
+        s.addIdea = true
+        try await shot("add-idea")
+        s.addIdea = false
+        try await Task.sleep(for: .seconds(1))
+        s.viewing = PhotoLink(id: s.ideas[0].photoUrl!)
+        try await shot("preview")
+        s.viewing = nil
+        s.tab = .history
+        try await shot("history") { !s.records.isEmpty }
+        s.editingRecord = s.records.first
+        try await shot("edit")
+        s.editingRecord = nil
+        try await Task.sleep(for: .seconds(1))
+        s.showingStats = true
+        try await shot("stats") { s.stats != nil }
+        s.showingStats = false
+        s.fittingID = s.items.first?.id
+        s.tab = .fitting
+        try await shot("fitting") { !s.fittings.isEmpty }
+    }
+}
+#endif

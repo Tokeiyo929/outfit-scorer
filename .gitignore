@@ -1,7 +1,12 @@
 node_modules/
 .wrangler/
 .dev.vars
-ci/profiles/*.key
-ci/output/
+ci/
+*.key
+*.ipa
+*.xcuserstate
+xcuserdata/
+DerivedData/
+ios/App/build/
+.DS_Store
 .zcode/
-ci/install-git-hook.marker

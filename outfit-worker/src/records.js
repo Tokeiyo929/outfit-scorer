@@ -62,10 +62,10 @@ async function signRecords(env, sql, rows, photos) {
   }));
 }
 
-/* 标志位兼容：蛇形优先，驼峰兜底（小程序端发驼峰，老网页端发蛇形） */
+/* 标志位兼容：蛇形优先，驼峰兜底 */
 const flagOf = (obj, snake, camel) => !!(obj && (obj[snake] !== undefined ? obj[snake] : obj[camel]));
 
-/* 关联穿搭单品：{id} 关联已有；无 id 但带颜色则新建单品（老网页端容错） */
+/* 关联穿搭单品：{id} 关联已有；无 id 但带颜色则新建单品 */
 function linkQueries(sql, outfitId, list) {
   const queries = [];
   if (!Array.isArray(list)) return queries;

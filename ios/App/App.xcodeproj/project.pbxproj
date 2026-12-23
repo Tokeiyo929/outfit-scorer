@@ -1,0 +1,130 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 77;
+    objects = {
+        A00000000000000000000001 = {
+            isa = PBXProject;
+            attributes = { BuildIndependentTargetsInParallel = YES; LastUpgradeCheck = 1600; };
+            buildConfigurationList = A00000000000000000000010;
+            developmentRegion = "zh-Hans";
+            hasScannedForEncodings = 0;
+            knownRegions = ("zh-Hans", Base, en);
+            mainGroup = A00000000000000000000002;
+            preferredProjectObjectVersion = 77;
+            productRefGroup = A00000000000000000000004;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (A00000000000000000000006,);
+        };
+        A00000000000000000000002 = {
+            isa = PBXGroup;
+            children = (A00000000000000000000030, A00000000000000000000003, A00000000000000000000004,);
+            sourceTree = "<group>";
+        };
+        A00000000000000000000003 = {
+            isa = PBXFileSystemSynchronizedRootGroup;
+            path = App;
+            sourceTree = "<group>";
+        };
+        A00000000000000000000004 = {
+            isa = PBXGroup;
+            children = (A00000000000000000000005,);
+            name = Products;
+            sourceTree = "<group>";
+        };
+        A00000000000000000000005 = {
+            isa = PBXFileReference;
+            explicitFileType = wrapper.application;
+            includeInIndex = 0;
+            path = App.app;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        A00000000000000000000006 = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A00000000000000000000011;
+            buildPhases = (A00000000000000000000007, A00000000000000000000008, A00000000000000000000009,);
+            buildRules = ();
+            dependencies = ();
+            fileSystemSynchronizedGroups = (A00000000000000000000003,);
+            name = App;
+            productName = App;
+            productReference = A00000000000000000000005;
+            productType = "com.apple.product-type.application";
+        };
+        A00000000000000000000007 = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A00000000000000000000008 = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A00000000000000000000009 = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        A00000000000000000000010 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A00000000000000000000020, A00000000000000000000021,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        A00000000000000000000011 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A00000000000000000000022, A00000000000000000000023,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        A00000000000000000000020 = {
+            isa = XCBuildConfiguration;
+
+            buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                SDKROOT = iphoneos;
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                ENABLE_TESTABILITY = YES;
+            };
+            name = Debug;
+        };
+        A00000000000000000000021 = {
+            isa = XCBuildConfiguration;
+
+            buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                SDKROOT = iphoneos;
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SWIFT_COMPILATION_MODE = wholemodule;
+                VALIDATE_PRODUCT = YES;
+            };
+            name = Release;
+        };
+        A00000000000000000000022 = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = A00000000000000000000030;
+            buildSettings = {
+
+            };
+            name = Debug;
+        };
+        A00000000000000000000023 = {
+            isa = XCBuildConfiguration;
+            baseConfigurationReference = A00000000000000000000030;
+            buildSettings = {
+
+            };
+            name = Release;
+        };
+        A00000000000000000000030 = { isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = SOURCE_ROOT; };
+    };
+    rootObject = A00000000000000000000001;
+}

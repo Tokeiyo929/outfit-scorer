@@ -1,0 +1,64 @@
+import Foundation
+
+struct Problem: LocalizedError {
+    let message: String
+    init(_ message: String) { self.message = message }
+    var errorDescription: String? { message }
+}
+
+struct API {
+    let session: URLSession
+    static let base = URL(string: "https://outfit.tuqingyu.xyz/api/")!
+
+    static func decode<T: Decodable>(_ data: Data) throws -> T {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode(T.self, from: data)
+    }
+
+    func data(_ request: URLRequest) async throws -> Data {
+        let (data, response) = try await session.data(for: request)
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse else { throw Problem("无法读取服务器响应") }
+        guard (200..<300).contains(http.statusCode) else {
+            struct Failure: Decodable { let error: String }
+            let message = (try? JSONDecoder().decode(Failure.self, from: data))?.error
+            throw Problem(message ?? "请求失败（\(http.statusCode)）")
+        }
+        return data
+    }
+
+    func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
+        var url = Self.base.appending(path: path)
+        if !query.isEmpty { url.append(queryItems: query.map { URLQueryItem(name: $0.key, value: $0.value) }) }
+        return try await Self.decode(data(URLRequest(url: url, timeoutInterval: 30)))
+    }
+
+    struct Receipt: Decodable {
+        let ok: Bool
+        let id: Key?
+        let photoUrl: URL?
+    }
+
+    @discardableResult
+    func write(_ path: String, _ method: String, _ body: [String: Any]? = nil) async throws -> Receipt {
+        var request = URLRequest(url: Self.base.appending(path: path), timeoutInterval: path == "tryons" ? 75 : 45)
+        request.httpMethod = method
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let result: Receipt = try await Self.decode(data(request))
+        guard result.ok, method != "POST" || result.id != nil else { throw Problem("服务器未确认保存结果，请刷新后核对") }
+        return result
+    }
+
+    func wardrobe() async throws -> [Garment] {
+        var all = [Garment]()
+        while true {
+            let page: ItemsPage = try await get("items", ["limit": "100", "offset": String(all.count)])
+            all += page.items
+            if !page.hasMore || page.items.isEmpty { return all }
+        }
+    }
+}

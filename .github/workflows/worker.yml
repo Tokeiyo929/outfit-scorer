@@ -1,0 +1,20 @@
+name: Worker
+on:
+  push:
+    branches: [main]
+    paths: ["outfit-worker/**", ".github/workflows/worker.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm --prefix outfit-worker ci
+      - run: node --test outfit-worker/test/worker.test.js
+      - run: npm --prefix outfit-worker run deploy -- --dry-run

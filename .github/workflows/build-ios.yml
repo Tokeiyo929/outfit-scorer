@@ -1,0 +1,56 @@
+name: iOS
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", "tests/**", ".github/workflows/build-ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile core tests
+        timeout-minutes: 3
+        run: swiftc ios/App/App/{API,Models,Palette}.swift tests/CoreTests.swift -o /tmp/outfit-tests
+      - name: Run core tests
+        timeout-minutes: 2
+        run: /tmp/outfit-tests
+      - name: Build unsigned app
+        timeout-minutes: 12
+        run: |
+          set -eo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            2>&1 | tee device.log | tail -40
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry outfit-unsigned.ipa Payload
+      - name: Build and install simulator app
+        timeout-minutes: 12
+        run: |
+          set -eo pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for devices in json.load(sys.stdin)["devices"].values() for d in devices if d["name"].startswith("iPhone")))')
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid" || true
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination "platform=iOS Simulator,id=$udid" -derivedDataPath build 2>&1 | tee simulator.log | tail -40
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" build/Build/Products/Debug-iphonesimulator/App.app
+      - name: Run in-app tests and screenshot tour
+        timeout-minutes: 6
+        run: bash tests/run_simulator_tests.sh "$UDID"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iOS-diagnostics
+          path: |
+            screenshots
+            *.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outfit-unsigned-ipa
+          path: outfit-unsigned.ipa
+          if-no-files-found: error
