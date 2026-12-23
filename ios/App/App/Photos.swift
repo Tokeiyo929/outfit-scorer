@@ -86,7 +86,9 @@ struct PhotoViewer: View {
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { CloseButton() }
-            Button(zoom > 1 ? "还原" : "放大") { zoom = zoom > 1 ? 1 : 2 }
+            ToolbarItem(placement: .primaryAction) {
+                Button(zoom > 1 ? "还原" : "放大") { zoom = zoom > 1 ? 1 : 2 }
+            }
         }
     }
 }

@@ -98,7 +98,7 @@ struct SuggestionsView: View {
         .navigationTitle("今日推荐")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { CloseButton() }
-            Button("换一批") { shuffle() }
+            ToolbarItem(placement: .primaryAction) { Button("换一批") { shuffle() } }
         }
         .task { await load() }
     }

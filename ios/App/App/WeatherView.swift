@@ -2,7 +2,7 @@ import CoreLocation
 import SwiftUI
 
 @MainActor @Observable
-final class WeatherModel: NSObject, CLLocationManagerDelegate {
+final class WeatherModel: NSObject, @preconcurrency CLLocationManagerDelegate {
     struct Forecast: Decodable {
         struct Current: Decodable {
             let apparent_temperature, temperature_2m: Double
