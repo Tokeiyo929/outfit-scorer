@@ -7,17 +7,24 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
-    runs-on: macos-latest
-    timeout-minutes: 35
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
+      - name: Parse Swift sources including Debug tests
+        run: swiftc -frontend -parse -DDEBUG ios/App/App/*.swift
       - name: Compile core tests
         timeout-minutes: 3
         run: swiftc ios/App/App/{API,Models,Palette}.swift tests/CoreTests.swift -o /tmp/outfit-tests
       - name: Run core tests
         timeout-minutes: 2
         run: /tmp/outfit-tests
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
       - name: Build unsigned app
         timeout-minutes: 12
         run: |
