@@ -81,11 +81,29 @@ test("严格路由、日期和图片输入", async () => {
   assert.equal(requests.length, 0);
 });
 
-test("旧路径兼容，按单品颜色、月份和北京时间筛选后再分页", async () => {
-  const top = await call("garments", "POST", { photo, item: { category: "毛衣", color: { name: "紫" } } });
+test("不提供网页、旧路径或跨域访问", async () => {
+  for (const path of ["/", "/index.html", "/api/outfits", "/api/garments"]) {
+    const res = await worker.fetch(new Request("https://local" + path), env);
+    assert.equal(res.status, 404);
+  }
+  for (const method of ["OPTIONS", "GET", "POST"]) {
+    const req = new Request("https://local/api/records", { method, headers: { Origin: "https://example.org" } });
+    const res = await worker.fetch(req, env);
+    assert.equal(res.status, 403);
+    assert.equal(res.headers.has("Access-Control-Allow-Origin"), false);
+  }
+  assert.equal(requests.length, 0);
+  assert.equal(storage.length, 0);
+  const native = await worker.fetch(new Request("https://local/api/records"), env);
+  assert.equal(native.status, 200);
+  assert.equal(native.headers.has("Access-Control-Allow-Origin"), false);
+});
+
+test("按单品颜色、月份和北京时间筛选后再分页", async () => {
+  const top = await call("items", "POST", { photo, item: { category: "毛衣", color: { name: "紫" } } });
   const pants = await call("items", "POST", { photo, item: { category: "裤子" } });
   const garments = [{ id: top.id, slot: "top" }, { id: pants.id, slot: "bottom" }];
-  const r = await call("outfits", "POST", { photo, record: { garments, score: 67, bottomBad: true } });
+  const r = await call("records", "POST", { photo, record: { garments, score: 67, bottom_bad: true } });
   await db.query("UPDATE outfits SET created_at = '2024-12-31 16:01:00+00' WHERE id = $1", [r.id]);
   await db.exec("INSERT INTO outfits (created_at, score) SELECT '2025-02-01 00:00+08', n FROM generate_series(1, 100) n");
   const q = "records?month=2025-01&color=" + encodeURIComponent("紫") + "&garment_id=" + top.id;

@@ -4,15 +4,9 @@ const CONFIG = {
   records: { max_page_size: 100, default_page_size: 30 },
 };
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
 const json = (v, status = 200) => new Response(JSON.stringify(v), {
   status,
-  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS_HEADERS },
+  headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
 });
 
 function pagination(url, maximum = CONFIG.records.max_page_size) {
@@ -24,4 +18,4 @@ function pagination(url, maximum = CONFIG.records.max_page_size) {
   };
 }
 
-export { CONFIG, CORS_HEADERS, json, pagination };
+export { CONFIG, json, pagination };

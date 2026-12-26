@@ -1,4 +1,4 @@
-import { CORS_HEADERS, json } from "./http.js";
+import { json } from "./http.js";
 import { listRecords, saveRecord, updateRecord, deleteRecord } from "./records.js";
 import { listItems, saveItem, updateItem, deleteItem } from "./items.js";
 import { listInspirations, saveInspiration, deleteInspiration } from "./inspirations.js";
@@ -11,15 +11,15 @@ const collections = {
   inspirations: { list: listInspirations, create: saveInspiration, remove: deleteInspiration },
   tryons: { list: listTryons, create: tryonCreate, get: tryonGet },
 };
-collections.outfits = collections.records;
-collections.garments = collections.items;
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
     const { method } = request;
-    if (method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
+    // 网页已下线。拦截浏览器跨域请求，包括无需预检的表单提交。
+    if (request.headers.has("Origin")) return json({ error: "不支持网页访问" }, 403);
+    if (method === "OPTIONS") return json({ error: "method not allowed" }, 405);
     try {
       if (path === "/api/health") return json({ ok: true, ts: Date.now() });
       if (path === "/api/stats" && method === "GET") return await getStats(env);

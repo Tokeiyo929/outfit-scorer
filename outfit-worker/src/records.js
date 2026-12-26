@@ -62,9 +62,6 @@ async function signRecords(env, sql, rows, photos) {
   }));
 }
 
-/* 标志位兼容：蛇形优先，驼峰兜底 */
-const flagOf = (obj, snake, camel) => !!(obj && (obj[snake] !== undefined ? obj[snake] : obj[camel]));
-
 /* 关联穿搭单品：{id} 关联已有；无 id 但带颜色则新建单品 */
 function linkQueries(sql, outfitId, list) {
   const queries = [];
@@ -120,8 +117,8 @@ async function saveRecord(env, body) {
        ${Number(rec && rec.boundary) || 0.52},
        ${Math.max(0, Math.min(100, Math.round(Number(rec && rec.score) || 0)))},
        ${String((rec && rec.comment) || "")},
-       ${flagOf(rec, "top_bad", "topBad")}, ${flagOf(rec, "bottom_bad", "bottomBad")},
-       ${flagOf(rec, "top_like", "topLike")}, ${flagOf(rec, "bottom_like", "bottomLike")},
+       ${!!rec?.top_bad}, ${!!rec?.bottom_bad},
+       ${!!rec?.top_like}, ${!!rec?.bottom_like},
        ${String((rec && rec.grade) || "").slice(0, 16)}, ${String((rec && rec.sub) || "").slice(0, 200)})
     RETURNING id, created_at`;
   // currval 只读本次事务所在连接刚创建的穿搭 ID，兼容改过表名的旧序列。
@@ -147,10 +144,10 @@ async function updateRecord(env, id, body) {
     UPDATE outfits SET
       score = ${Math.max(0, Math.min(100, Math.round(Number(rec.score) || 0)))},
       comment = ${String(rec.comment || "")},
-      top_bad = ${flagOf(rec, "top_bad", "topBad")},
-      bottom_bad = ${flagOf(rec, "bottom_bad", "bottomBad")},
-      top_like = ${flagOf(rec, "top_like", "topLike")},
-      bottom_like = ${flagOf(rec, "bottom_like", "bottomLike")},
+      top_bad = ${!!rec.top_bad},
+      bottom_bad = ${!!rec.bottom_bad},
+      top_like = ${!!rec.top_like},
+      bottom_like = ${!!rec.bottom_like},
       photo_key = COALESCE(${parsed ? photoKey : null}, photo_key)
     WHERE id = ${id} RETURNING photo_key`;
   const queries = [update];

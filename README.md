@@ -1,6 +1,6 @@
 # 穿搭打分
 
-原生 SwiftUI iPhone 应用，最低 iOS 17。客户端在 `ios/App`，沿用 `outfit-worker` 的 Cloudflare Worker、Neon 数据库和腾讯 COS 存储。无需迁移已有记录。
+仅提供原生 SwiftUI iPhone 应用，最低 iOS 17。客户端在 `ios/App`，使用 `outfit-worker` 的 Cloudflare Worker、Neon 数据库和腾讯 COS 存储。无需迁移已有记录。
 
 ## 开发与安装
 
@@ -30,6 +30,8 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sd
 安装 Debug 版至已启动的模拟器后，执行 `bash tests/run_simulator_tests.sh <UDID>`。Debug 参数 `-autoTest` 执行进程内回归，`-autoSmoke` 巡访主页面和编辑页，使用 URLProtocol 拦截 API 和图片请求。CI 将截图和构建日志保存在 `iOS-diagnostics`。真实相机、照片权限、定位及付费试穿需要另行验证。
 
 ## 后端
+
+Worker 只提供 JSON API，不托管网页。穿搭和单品接口分别使用 `/api/records` 和 `/api/items`。首页从 `/api/records?summary=1` 读取最近三套穿搭和 `today_count`。服务拒绝带 `Origin` 头的请求，未开启跨域访问。此限制不能替代身份验证。
 
 使用 Node.js 22 或更高版本。数据库回归使用 PGlite，COS 与 Aidge 由测试替身提供。后端工作流只做测试与打包检查。
 
