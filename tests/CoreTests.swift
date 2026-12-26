@@ -17,8 +17,8 @@ struct CoreTests {
         """.utf8)
         let page: RecordPage = try API.decode(history)
         precondition(!page.hasMore && page.records.first?.id.value == 42 && page.records.first?.bottomLike == true)
-        let legacy: Summary = try API.decode(history)
-        precondition(legacy.todayCount == nil && legacy.records.first?.id == page.records.first?.id)
+        let invalidSummary: Summary? = try? API.decode(history)
+        precondition(invalidSummary == nil)
         let summary: Summary = try API.decode(Data(#"{"records":[],"today_count":0}"#.utf8))
         precondition(summary.todayCount == 0 && summary.records.isEmpty)
         let date = Beijing.parse("2026-12-31T16:01:00.000Z")!

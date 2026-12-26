@@ -120,7 +120,7 @@ struct ScoreView: View {
                     Section {
                         if !summary.records.isEmpty {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
-                                ForEach(summary.records.prefix(3)) { record in
+                                ForEach(summary.records) { record in
                                     Button { store.history() } label: {
                                         RemotePhoto(url: record.photoUrl, fit: true)
                                             .aspectRatio(0.75, contentMode: .fit)
@@ -133,10 +133,7 @@ struct ScoreView: View {
                             }
                         }
                         Button("查看穿搭历史") { store.history() }
-                    } header: {
-                        if let count = summary.todayCount { Text("最近穿搭 · 今天已记录 \(count) 套") }
-                        else { Text("最近穿搭") }
-                    }
+                    } header: { Text("最近穿搭 · 今天已记录 \(summary.todayCount) 套") }
                 }
             }
         }
