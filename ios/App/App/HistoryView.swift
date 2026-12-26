@@ -8,7 +8,8 @@ struct HistoryView: View {
     @State private var generation = 0
     @State private var expanded = false
     @State private var color = ""
-    @State private var failure: String?
+    @State private var failure: (message: String, append: Bool)?
+    @State private var loadedQuery: [String: String]?
 
     var body: some View {
         @Bindable var store = store
@@ -40,7 +41,9 @@ struct HistoryView: View {
                     }
                 }
             }
-            if let failure { LoadError(message: failure) { await load() } }
+            if let failure, !failure.append {
+                LoadError(message: failure.message) { await load() }
+            }
             if store.records.isEmpty && !loading && failure == nil {
                 ContentUnavailableView("暂无穿搭", systemImage: "calendar", description: Text("添加穿搭或换一组筛选条件。"))
             }
@@ -64,12 +67,16 @@ struct HistoryView: View {
                 }
             }
             if loading { ProgressView() }
-            else if more { Button("加载更多") { Task { await load(append: true) } } }
+            else if let failure, failure.append {
+                LoadError(message: failure.message) { await load(append: true) }
+            } else if more && failure == nil {
+                Button("加载更多") { Task { await load(append: true) } }
+            }
         }
         .navigationTitle("穿搭历史")
         .toolbar { Button("统计", systemImage: "chart.bar") { store.showingStats = true } }
         .task(id: store.filter) { color = store.filter.color; await load() }
-        .onChange(of: store.version) { Task { await load() } }
+        .onChange(of: store.version) { loadedQuery = nil; Task { await load() } }
         .refreshable { await load() }
     }
 
@@ -85,19 +92,25 @@ struct HistoryView: View {
         let ticket = generation
         let filter = store.filter
         var query = filter.query
+        if loadedQuery != query {
+            store.records = []
+            more = false
+        }
         query["offset"] = append ? String(store.records.count) : "0"
+        query["photos"] = "outfit"
+        failure = nil
         loading = true
         defer { if ticket == generation { loading = false } }
         do {
             let result: RecordPage = try await store.api.get("records", query)
             guard ticket == generation, filter == store.filter else { return }
             store.records = (append ? store.records : []) + result.records
-            failure = nil
+            loadedQuery = filter.query
             more = result.hasMore
         } catch {
-            if ticket == generation && !Task.isCancelled {
-                failure = error.localizedDescription
-                if !append { store.records = []; more = false }
+            if ticket == generation && filter == store.filter && !Task.isCancelled {
+                let message = error is DecodingError ? "穿搭记录格式异常，请稍后重试" : error.localizedDescription
+                failure = (message, append)
             }
         }
     }

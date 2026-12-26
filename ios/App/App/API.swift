@@ -12,6 +12,7 @@ struct Problem: LocalizedError {
 struct API {
     let session: URLSession
     static let base = URL(string: "https://outfit.tuqingyu.xyz/api/")!
+    private static let worker = URL(string: "https://outfit-worker.keiyokaze.workers.dev/api/")!
 
     static func decode<T: Decodable>(_ data: Data) throws -> T {
         let decoder = JSONDecoder()
@@ -32,9 +33,26 @@ struct API {
     }
 
     func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
-        var url = Self.base.appending(path: path)
-        if !query.isEmpty { url.append(queryItems: query.map { URLQueryItem(name: $0.key, value: $0.value) }) }
-        return try await Self.decode(data(URLRequest(url: url, timeoutInterval: 30)))
+        func read(_ base: URL, timeout: TimeInterval) async throws -> T {
+            var url = base.appending(path: path)
+            if !query.isEmpty { url.append(queryItems: query.map { URLQueryItem(name: $0.key, value: $0.value) }) }
+            return try await Self.decode(data(URLRequest(url: url, timeoutInterval: timeout)))
+        }
+
+        guard path == "records" else { return try await read(Self.base, timeout: 30) }
+        do {
+            return try await read(Self.base, timeout: 20)
+        } catch let error as URLError {
+            // 仅在读取记录遇到连接故障时切换到同一 Worker 的备用域名。
+            switch error.code {
+            case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .networkConnectionLost,
+                 .secureConnectionFailed, .timedOut:
+                try Task.checkCancellation()
+                return try await read(Self.worker, timeout: 10)
+            default:
+                throw error
+            }
+        }
     }
 
     struct Receipt: Decodable {

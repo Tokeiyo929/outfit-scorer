@@ -94,7 +94,8 @@ struct Summary: Decodable {
         let score: Int
         let photoUrl: URL?
     }
-    let todayCount: Int
+    // 旧版 Worker 忽略 summary=1，返回普通历史分页，没有当日总数。
+    let todayCount: Int?
     let records: [Recent]
 }
 

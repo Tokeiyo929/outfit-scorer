@@ -8,6 +8,19 @@ struct CoreTests {
         precondition(ids.map(\.description) == ["1","2","9007199254740993"])
         let zero: Key? = try? API.decode(Data("0".utf8))
         precondition(zero == nil)
+        let history = Data("""
+        {"records":[{"id":"42","created_at":"2026-12-20T21:35:00.000Z","score":88,
+          "top":{"name":"白色","hex":"#FFFFFF","hsl":""},"bottom":{"name":"黑色","hex":"#000000","hsl":""},
+          "comment":"","grade":"","sub":"","top_bad":false,"bottom_bad":false,
+          "top_like":false,"bottom_like":true,"garments":[],"photo_url":"https://fixture.invalid/photo"}],
+          "has_more":false}
+        """.utf8)
+        let page: RecordPage = try API.decode(history)
+        precondition(!page.hasMore && page.records.first?.id.value == 42 && page.records.first?.bottomLike == true)
+        let legacy: Summary = try API.decode(history)
+        precondition(legacy.todayCount == nil && legacy.records.first?.id == page.records.first?.id)
+        let summary: Summary = try API.decode(Data(#"{"records":[],"today_count":0}"#.utf8))
+        precondition(summary.todayCount == 0 && summary.records.isEmpty)
         let date = Beijing.parse("2026-12-31T16:01:00.000Z")!
         let filter = HistoryFilter(period: "按日", date: date, color: "牛仔蓝", garment: ids[1], byScore: true)
         precondition(filter.query == ["day":"2027-01-01", "color":"牛仔蓝", "garment_id":"2", "sort":"score"])

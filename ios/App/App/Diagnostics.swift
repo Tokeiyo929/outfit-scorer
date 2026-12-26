@@ -74,7 +74,22 @@ final class FixtureProtocol: URLProtocol {
         case ("GET", "/api/items"): json = ["items":Self.garments, "has_more":false]
         case ("GET", "/api/records") where summary == "wear":
             json = ["wear":["n":5, "avg":82, "last":"前天", "best":["score":96,"date":"2026-12-20"] as [String:Any], "mates":[]] as [String:Any]]
-        case ("GET", "/api/records"): json = ["records":[Self.record], "has_more":false, "today_count":1]
+        case ("GET", "/api/records") where summary == "1":
+            json = ["records":[Self.record], "today_count":1]
+        case ("GET", "/api/records"):
+            if url.host == API.base.host && query?.contains(where: { $0.name == "offset" }) == true {
+                client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+                return
+            }
+            if url.host != API.base.host {
+                guard url.host == "outfit-worker.keiyokaze.workers.dev",
+                      query?.contains(URLQueryItem(name: "offset", value: "0")) == true,
+                      query?.contains(URLQueryItem(name: "photos", value: "outfit")) == true else {
+                    client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                    return
+                }
+            }
+            json = ["records":[Self.record], "has_more":false]
         case ("GET", "/api/stats"): json = Self.report
         case ("GET", "/api/inspirations"):
             json = ["has_more":false, "inspirations":[["id":"7","note":"通勤搭配","photo_url":Self.photo,"created_at":Self.date],
@@ -118,6 +133,8 @@ final class FixtureProtocol: URLProtocol {
         let items = try await api.wardrobe()
         let page: RecordPage = try await api.get("records")
         guard let record = page.records.first, items.count == 3 else { throw Problem("fixture") }
+        let retried: RecordPage = try await api.get("records", ["offset":"0", "photos":"outfit"])
+        guard retried.records.first?.id == record.id else { throw Problem("history retry") }
         var draft = Draft(record)
         draft.setImage(FixtureProtocol.image("/photo"))
         guard draft.top?.name == "白色", draft.bottom?.rgb.b ?? 0 > 100,
