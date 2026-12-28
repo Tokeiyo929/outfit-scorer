@@ -55,6 +55,15 @@ async function backfillGarments(sql) {
     ON CONFLICT DO NOTHING`;
 }
 
+async function addTryonInspiration(sql) {
+  await sql.transaction([
+    sql`ALTER TABLE outfit_tryons ADD COLUMN IF NOT EXISTS inspiration_id BIGINT,
+      ADD COLUMN IF NOT EXISTS inspiration_note TEXT NOT NULL DEFAULT ''`,
+    sql`INSERT INTO outfit_meta (k, v) VALUES ('schema', '2')
+      ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`,
+  ]);
+}
+
 let schemaPromise;
 function ensureSchema(sql) {
   if (!schemaPromise) {
@@ -62,8 +71,9 @@ function ensureSchema(sql) {
       // 已完成迁移的部署，冷启动只读一次版本表。
       const [schema] = await sql`SELECT to_regclass('outfit_meta') AS meta`;
       if (schema.meta) {
-        const version = await sql`SELECT v FROM outfit_meta WHERE k = 'schema' AND v = '1'`;
-        if (version.length) return;
+        const [version] = await sql`SELECT v FROM outfit_meta WHERE k = 'schema'`;
+        if (version?.v === "2") return;
+        if (version?.v === "1") return addTryonInspiration(sql);
       }
       await renameLegacyTables(sql);
 
@@ -148,8 +158,7 @@ function ensureSchema(sql) {
         await backfillGarments(sql);
         await sql`INSERT INTO outfit_meta (k, v) VALUES ('garment_backfill_v1', '1') ON CONFLICT DO NOTHING`;
       }
-      await sql`INSERT INTO outfit_meta (k, v) VALUES ('schema', '1')
-        ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`;
+      await addTryonInspiration(sql);
     })().catch(error => { schemaPromise = null; throw error; });
   }
   return schemaPromise;

@@ -12,6 +12,7 @@ const db = new PGlite();
 const requests = [];
 const storage = [];
 const modelImages = [];
+const referenceImages = [];
 const photo = "data:image/jpeg;base64,YQ==";
 
 // 保留 Neon 的实际 SQL 构造、参数编码和响应解析，仅把 HTTP 传输接到内存 PostgreSQL。
@@ -45,7 +46,10 @@ test.before(async () => {
   };
   test.mock.method(globalThis, "fetch", async (url, options) => {
     if (url === "https://aidge.cn-beijing.aliyuncs.com/") {
-      modelImages.push(new URL(new URLSearchParams(options.body).get("ModelImageUrl")).pathname);
+      const inputs = new URLSearchParams(options.body);
+      modelImages.push(new URL(inputs.get("ModelImageUrl")).pathname);
+      referenceImages.push(new URL(inputs.get("ClothImageUrl")).pathname);
+      assert.equal(inputs.get("ClothType"), "tops_and_bottoms");
       return Response.json({ Success: true, Data: { ImageUrl: "https://local/generated.png" } });
     }
     if (url === "https://local/generated.png") return new Response(new Uint8Array([1, 2]), { headers: { "content-type": "image/png" } });
@@ -59,6 +63,7 @@ test.beforeEach(async () => {
   await db.exec("TRUNCATE outfits, garments, outfit_garments, outfit_tryons, outfit_inspirations RESTART IDENTITY");
   await db.exec("DELETE FROM outfit_meta WHERE k = 'person_photo_key'");
   modelImages.length = 0;
+  referenceImages.length = 0;
   requests.length = 0;
   storage.length = 0;
 });
@@ -163,14 +168,22 @@ test("首页只返回三条摘要，统计在一次 Neon 事务内完成", async
   assert.equal(stats.streak, 1);
 });
 
-test("收藏和试衣人像可写入并读取，缺图时不调用生成服务", async () => {
+function reference(idea) {
+  return { inspiration_id: idea.id, inspiration_photo_path: "/" + idea.photo_key };
+}
+
+test("拒绝衣橱单品、已删除或不匹配的灵感图，不调用生成服务", async () => {
   const inspiration = await call("inspirations", "POST", { photo, note: "冬季" });
   assert.equal((await call("inspirations")).inspirations[0].note, "冬季");
-  await call("inspirations/" + inspiration.id, "DELETE");
   await call("tryons/person", "PUT", { photo });
   assert.ok((await call("tryons/person")).photo_url);
-  const result = await db.query("INSERT INTO garments DEFAULT VALUES RETURNING id");
-  await call("tryons", "POST", { garment_id: String(result.rows[0].id) }, 400);
+  const garment = await call("items", "POST", { photo });
+  await call("tryons", "POST", { garment_id: garment.id }, 400);
+  await call("tryons", "POST", { ...reference(inspiration), garment_id: garment.id }, 400);
+  await call("tryons", "POST", { ...reference(inspiration), inspiration_photo_path: "/changed.jpg" }, 409);
+  await call("inspirations/" + inspiration.id, "DELETE");
+  await call("tryons", "POST", reference(inspiration), 409);
+  assert.deepEqual(referenceImages, []);
   assert.deepEqual((await call("tryons")).items, []);
 });
 
@@ -178,7 +191,7 @@ test("试衣按时间分页仅展示有图的穿搭，复用指定原图且不�
   env.AIDGE_ACCESS_KEY_ID = "test";
   env.AIDGE_ACCESS_KEY_SECRET = "test";
   assert.deepEqual(await call("tryons/person"), { photo_url: null, records: [], has_more: false });
-  const item = await call("items", "POST", { photo, item: { category: "外套" } });
+  const idea = await call("inspirations", "POST", { photo });
   const older = await call("records", "POST", { photo });
   const latest = await call("records", "POST", { photo });
   await db.exec("INSERT INTO outfits DEFAULT VALUES");
@@ -189,11 +202,12 @@ test("试衣按时间分页仅展示有图的穿搭，复用指定原图且不�
   const second = await call("tryons/person?limit=1&offset=1");
   assert.equal(second.records[0].id, older.id);
   assert.equal(second.has_more, false);
-  const payload = { garment_id: item.id, person_record_id: older.id,
+  const payload = { ...reference(idea), person_record_id: older.id,
     person_photo_path: new URL(second.records[0].photo_url).pathname };
   storage.length = 0;
   await call("tryons", "POST", payload);
   assert.deepEqual(modelImages, ["/" + older.photo_key]);
+  assert.deepEqual(referenceImages, ["/" + idea.photo_key]);
   assert.equal(storage.length, 1); // 只保存生成结果
   assert.equal((await call("tryons/person")).photo_url, null);
   const saved = await call("tryons/person", "PUT", { photo });
@@ -203,14 +217,14 @@ test("试衣按时间分页仅展示有图的穿搭，复用指定原图且不�
 });
 
 test("穿搭照被替换、删除或参数冲突时不调用生成服务，不回退到默认照", async () => {
-  const item = await call("items", "POST", { photo });
+  const idea = await call("inspirations", "POST", { photo });
   const record = await call("records", "POST", { photo });
   await call("tryons/person", "PUT", { photo });
-  const payload = { garment_id: item.id, person_record_id: record.id, person_photo_path: "/" + record.photo_key };
+  const payload = { ...reference(idea), person_record_id: record.id, person_photo_path: "/" + record.photo_key };
   await call("tryons", "POST", { ...payload, person_photo: photo }, 400);
   await call("tryons", "POST", { ...payload, person_record_id: "bad" }, 400);
   await call("tryons", "POST", { ...payload, person_photo_path: undefined }, 400);
-  await call("tryons", "POST", { garment_id: item.id, default_photo_path: "/outfit/changed.jpg" }, 409);
+  await call("tryons", "POST", { ...reference(idea), default_photo_path: "/outfit/changed.jpg" }, 409);
   await call("records/" + record.id, "PUT", { photo });
   await call("tryons", "POST", payload, 409);
   await call("records/" + record.id, "DELETE");
@@ -219,16 +233,20 @@ test("穿搭照被替换、删除或参数冲突时不调用生成服务，不�
   assert.deepEqual((await call("tryons")).items, []);
 });
 
-test("模拟生成服务，试穿结果写入记录并能重新打开", async () => {
+test("灵感试穿不依赖衣橱，删除收藏后生成结果仍可查看，保留此前的记录", async () => {
   env.AIDGE_ACCESS_KEY_ID = "test";
   env.AIDGE_ACCESS_KEY_SECRET = "test";
-  const item = await call("items", "POST", { photo, item: { category: "外套", name: "大衣" } });
+  await db.exec("INSERT INTO outfit_tryons (garment_name, status) VALUES ('毛衣','done')");
+  const idea = await call("inspirations", "POST", { photo, note: "秋日通勤" });
   await call("tryons/person", "PUT", { photo });
-  const result = await call("tryons", "POST", { garment_id: item.id });
+  const result = await call("tryons", "POST", reference(idea));
   assert.equal(result.status, "done");
   assert.ok(result.photo_url);
+  await call("inspirations/" + idea.id, "DELETE");
   const record = await call("tryons/" + result.id);
-  assert.equal(record.garment_name, "大衣");
-  assert.equal(record.garment_slot, "top");
-  assert.equal((await call("tryons")).items[0].id, record.id);
+  assert.equal(record.title, "秋日通勤");
+  assert.equal(record.inspiration_id, idea.id);
+  const { items } = await call("tryons");
+  assert.equal(items[0].id, record.id);
+  assert.equal(items[1].title, "毛衣");
 });

@@ -27,7 +27,7 @@ final class Store {
     var version = 0
     var draft = Draft()
     var source: UIImage?
-    var fittingID: Key?
+    var fittingIdea: Idea?
     var fittingSource = FittingSource.automatic
     var filter = HistoryFilter()
     var editor: Garment?
@@ -39,7 +39,13 @@ final class Store {
     var addIdea = false
     var cropping = false
     var records = [Outfit]()
+    var historyPage: ListPageState?
     var ideas = [Idea]()
+    var ideasPage: ListPageState?
+    var ideasVersion = 0
+    var ideasError: String?
+    var ideasLoading = false
+    private var ideasGeneration = 0
     var stats: Stats?
     var fittings = [Fitting]()
     var summary: Summary?
@@ -71,6 +77,31 @@ final class Store {
     func history(_ id: Key? = nil) {
         filter = HistoryFilter(garment: id)
         tab = .history
+    }
+
+    func loadIdeas(append: Bool = false, force: Bool = false) async {
+        if !append && !force && ideasError == nil && ideasPage?.isFresh(version: ideasVersion, query: [:]) == true { return }
+        if append && (ideasLoading || ideasPage?.hasMore != true) { return }
+        ideasGeneration += 1
+        let ticket = ideasGeneration
+        let version = ideasVersion
+        let offset = append ? ideas.count : 0
+        ideasLoading = true
+        defer { if ticket == ideasGeneration { ideasLoading = false } }
+        do {
+            let page: IdeaPage = try await api.get("inspirations", ["offset": String(offset)])
+            guard ticket == ideasGeneration, version == ideasVersion else { return }
+            let existing: Set<Key> = append ? Set(ideas.map(\.id)) : []
+            ideas = (append ? ideas : []) + page.inspirations.filter { !existing.contains($0.id) }
+            ideasPage = ListPageState(version: version, query: [:], hasMore: page.hasMore)
+            if let choice = fittingIdea {
+                if let current = ideas.first(where: { $0.id == choice.id }) { fittingIdea = current }
+                else if !page.hasMore { fittingIdea = nil }
+            }
+            ideasError = nil
+        } catch {
+            if !Task.isCancelled && ticket == ideasGeneration { ideasError = error.localizedDescription }
+        }
     }
 }
 

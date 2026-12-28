@@ -85,7 +85,7 @@ struct Idea: Decodable, Identifiable {
 struct Fitting: Decodable, Identifiable {
     let id: Key
     let photoUrl: URL?
-    let garmentName, status, createdAt, error: String
+    let title, status, createdAt, error: String
 }
 
 struct Summary: Decodable {
@@ -162,6 +162,17 @@ struct Portrait: Decodable {
     var suggested: HistoryPhoto? { photoUrl == nil ? records.first : nil }
 }
 struct WearResponse: Decodable { let wear: Wear? }
+
+struct ListPageState {
+    let version: Int
+    let query: [String: String]
+    let hasMore: Bool
+    var loadedAt = Date()
+
+    func isFresh(version: Int, query: [String: String], now: Date = Date()) -> Bool {
+        self.version == version && self.query == query && (0.0..<300.0).contains(now.timeIntervalSince(loadedAt))
+    }
+}
 
 struct HistoryFilter: Equatable {
     var period = "全部"

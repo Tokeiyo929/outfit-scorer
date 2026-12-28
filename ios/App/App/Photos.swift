@@ -40,8 +40,8 @@ extension UIImage {
 
 extension API {
     func image(_ url: URL) async throws -> UIImage {
-        let bytes = try await data(URLRequest(url: url))
-        guard let image = UIImage(data: bytes) else { throw Problem("无法读取图片") }
+        let image = try await PhotoCache.shared.image(url, api: self)
+        try Task.checkCancellation()
         return image
     }
 }
@@ -50,26 +50,28 @@ struct RemotePhoto: View {
     @Environment(Store.self) private var store
     let url: URL?
     var fit = false
-    @State private var photo: UIImage?
-    @State private var failed = false
+    @State private var loaded: (key: URL, image: UIImage)?
+    @State private var failedURL: URL?
 
     var body: some View {
-        Rectangle().fill(.quaternary)
+        let key = url.map(API.photoKey)
+        let photo = key.flatMap { loaded?.key == $0 ? loaded?.image : PhotoCache.shared.cached($0) }
+        return Rectangle().fill(.quaternary)
             .overlay {
                 if let photo {
                     Image(uiImage: photo).resizable().aspectRatio(contentMode: fit ? .fit : .fill)
-                } else if url == nil || failed {
+                } else if url == nil || failedURL == url {
                     Image(systemName: "photo").foregroundStyle(.secondary).accessibilityLabel("暂无图片")
                 } else { ProgressView() }
             }
             .clipped()
             .clipShape(.rect(cornerRadius: 12))
             .task(id: url) {
-                photo = nil
-                failed = false
-                guard let url else { return }
-                do { photo = try await store.api.image(url) }
-                catch { if !Task.isCancelled { failed = true } }
+                guard let url, let key else { loaded = nil; return }
+                if loaded?.key == key { return }
+                failedURL = nil
+                do { loaded = (key, try await store.api.image(url)) }
+                catch { if !Task.isCancelled { failedURL = url } }
             }
     }
 }

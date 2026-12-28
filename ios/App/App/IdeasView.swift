@@ -2,19 +2,17 @@ import SwiftUI
 
 struct IdeasView: View {
     @Environment(Store.self) private var store
-    @State private var more = false
     @State private var pending: Idea?
     @State private var busy = false
     @State private var notice: Notice?
     @State private var confirmReplace = false
     @State private var candidate: Idea?
-    @State private var failure: String?
 
     var body: some View {
         ScrollView {
-            if let failure { LoadError(message: failure) { await load() } }
-            if store.ideas.isEmpty && failure == nil {
-                ContentUnavailableView("收藏喜欢的搭配", systemImage: "heart", description: Text("点右上角添加照片，再拿去分析配色。"))
+            if let failure = store.ideasError { LoadError(message: failure) { await store.loadIdeas(force: true) } }
+            if store.ideas.isEmpty && store.ideasError == nil && store.ideasPage != nil {
+                ContentUnavailableView("收藏喜欢的搭配", systemImage: "heart", description: Text("点右上角添加照片，即可试穿或分析配色。"))
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14)], alignment: .leading, spacing: 18) {
                 ForEach(store.ideas) { idea in
@@ -26,6 +24,12 @@ struct IdeasView: View {
                         HStack {
                             Text(idea.note.isEmpty ? Beijing.label(idea.createdAt) : idea.note).lineLimit(3)
                             Spacer()
+                            if idea.photoUrl != nil {
+                                Button("试穿") {
+                                    store.fittingIdea = idea
+                                    store.tab = .fitting
+                                }.fixedSize()
+                            }
                             Menu("更多", systemImage: "ellipsis.circle") {
                                 Button("拿去打分") {
                                     candidate = idea
@@ -38,12 +42,13 @@ struct IdeasView: View {
                     }
                 }
             }.padding(.horizontal)
-            if more { Button("加载更多") { Task { await load(append: true) } } }
+            if store.ideasLoading { ProgressView() }
+            else if store.ideasPage?.hasMore == true { Button("加载更多") { Task { await store.loadIdeas(append: true) } } }
         }
         .navigationTitle("灵感")
         .toolbar { Button("收藏灵感", systemImage: "plus") { store.addIdea = true } }
-        .task(id: store.version) { await load() }
-        .refreshable { await load() }
+        .task(id: store.ideasVersion) { await store.loadIdeas() }
+        .refreshable { await store.loadIdeas(force: true) }
         .disabled(busy).overlay { if busy { ProgressView() } }
         .alert("删除这张收藏？", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { idea in
             Button("删除", role: .destructive) { Task { await remove(idea) } }
@@ -53,17 +58,6 @@ struct IdeasView: View {
             Button("替换") { Task { await useIdea() } }
         }
         .notice($notice)
-    }
-
-    private func load(append: Bool = false) async {
-        let offset = append ? store.ideas.count : 0
-        do {
-            let response: IdeaPage = try await store.api.get("inspirations", ["offset": String(offset)])
-            if append && store.ideas.count != offset { return }
-            store.ideas = (append ? store.ideas : []) + response.inspirations
-            more = response.hasMore
-            failure = nil
-        } catch { if !Task.isCancelled { failure = error.localizedDescription } }
     }
 
     private func useIdea() async {
@@ -80,7 +74,10 @@ struct IdeasView: View {
     private func remove(_ idea: Idea) async {
         do {
             try await store.api.write("inspirations/\(idea.id)", "DELETE")
-            await load()
+            if let url = idea.photoUrl { PhotoCache.shared.remove(url) }
+            store.ideas.removeAll { $0.id == idea.id }
+            if store.fittingIdea?.id == idea.id { store.fittingIdea = nil }
+            store.ideasVersion += 1
         } catch { notice = Notice(error.localizedDescription) }
     }
 }
@@ -117,7 +114,7 @@ struct IdeaEditor: View {
         defer { busy = false }
         do {
             try await store.api.write("inspirations", "POST", ["photo": try photo.upload(), "note": note])
-            store.version += 1
+            store.ideasVersion += 1
             dismiss()
         } catch { notice = Notice(error.localizedDescription) }
     }

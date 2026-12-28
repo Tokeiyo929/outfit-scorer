@@ -3,13 +3,11 @@ import Charts
 
 struct HistoryView: View {
     @Environment(Store.self) private var store
-    @State private var more = false
     @State private var loading = false
     @State private var generation = 0
     @State private var expanded = false
     @State private var color = ""
     @State private var failure: (message: String, append: Bool)?
-    @State private var loadedQuery: [String: String]?
 
     var body: some View {
         @Bindable var store = store
@@ -75,14 +73,18 @@ struct HistoryView: View {
             if loading { ProgressView() }
             else if let failure, failure.append {
                 LoadError(message: failure.message) { await load(append: true) }
-            } else if more && failure == nil {
+            } else if store.historyPage?.hasMore == true && failure == nil {
                 Button("加载更多") { Task { await load(append: true) } }
             }
         }
         .navigationTitle("穿搭历史")
         .toolbar { Button("统计", systemImage: "chart.bar") { store.showingStats = true } }
-        .task(id: store.filter) { color = store.filter.color; await load() }
-        .onChange(of: store.version) { loadedQuery = nil; Task { await load() } }
+        .task(id: store.filter) {
+            color = store.filter.color
+            if failure == nil && store.historyPage?.isFresh(version: store.version, query: store.filter.query) == true { return }
+            await load()
+        }
+        .onChange(of: store.version) { Task { await load() } }
         .refreshable { await load() }
     }
 
@@ -96,11 +98,12 @@ struct HistoryView: View {
     private func load(append: Bool = false) async {
         generation += 1
         let ticket = generation
+        let version = store.version
         let filter = store.filter
         var query = filter.query
-        if loadedQuery != query {
+        if store.historyPage?.query != query {
             store.records = []
-            more = false
+            store.historyPage = nil
         }
         query["offset"] = append ? String(store.records.count) : "0"
         query["photos"] = "outfit"
@@ -109,10 +112,9 @@ struct HistoryView: View {
         defer { if ticket == generation { loading = false } }
         do {
             let result: RecordPage = try await store.api.get("records", query)
-            guard ticket == generation, filter == store.filter else { return }
+            guard ticket == generation, filter == store.filter, version == store.version else { return }
             store.records = (append ? store.records : []) + result.records
-            loadedQuery = filter.query
-            more = result.hasMore
+            store.historyPage = ListPageState(version: version, query: filter.query, hasMore: result.hasMore)
         } catch {
             if ticket == generation && filter == store.filter && !Task.isCancelled {
                 let message = error is DecodingError ? "穿搭记录格式异常，请稍后重试" : error.localizedDescription
@@ -164,8 +166,10 @@ struct RecordEditor: View {
         defer { busy = false }
         do {
             let path = "records/\(record.id)"
-            if delete { try await store.api.write(path, "DELETE") }
-            else {
+            if delete {
+                try await store.api.write(path, "DELETE")
+                store.records.removeAll { $0.id == record.id }
+            } else {
                 var body = draft.fields
                 let original = Draft(record)
                 if draft.topID == original.topID && draft.bottomID == original.bottomID {
@@ -178,6 +182,12 @@ struct RecordEditor: View {
                 }
                 body["photo"] = try photo?.upload()
                 try await store.api.write(path, "PUT", body)
+            }
+            if delete || photo != nil {
+                if let url = record.photoUrl { PhotoCache.shared.remove(url) }
+                if case .history(let chosen) = store.fittingSource, chosen.id == record.id {
+                    store.fittingSource = .automatic
+                }
             }
             store.version += 1
             dismiss()

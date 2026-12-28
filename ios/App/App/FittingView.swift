@@ -18,7 +18,6 @@ struct FittingView: View {
     @State private var failure: String?
     @State private var result: URL?
     @State private var generation = 0
-    private var selected: Garment? { store.items.first { $0.id == store.fittingID } }
     private var historyPhoto: HistoryPhoto? {
         switch store.fittingSource {
         case .automatic: return portrait?.suggested
@@ -32,20 +31,10 @@ struct FittingView: View {
     }
 
     var body: some View {
-        @Bindable var store = store
         List {
             if let failure { LoadError(message: failure, retry: load) }
-            portraitSection
-            Section("试穿单品") {
-                if let error = store.itemError { LoadError(message: error) { await store.loadItems() } }
-                Picker("从衣橱选择", selection: $store.fittingID) {
-                    Text("请选择").tag(Key?.none)
-                    ForEach(store.items) { item in Text(item.title).tag(Optional(item.id)) }
-                }
-                if let selected {
-                    if let url = selected.photoUrl { RemotePhoto(url: url, fit: true).frame(height: 165) }
-                    else { Button("给这件单品补照片") { store.editor = selected } }
-                }
+            Section {
+                preview
                 Button {
                     confirm = true
                 } label: {
@@ -53,10 +42,10 @@ struct FittingView: View {
                     else { Label("生成试穿效果", systemImage: "sparkles").frame(maxWidth: .infinity) }
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large)
-                .disabled(selected?.photoUrl == nil || !hasPhoto)
+                .disabled(store.fittingIdea?.photoUrl == nil || !hasPhoto)
                 .confirmationDialog("确认消耗一次试穿额度？", isPresented: $confirm, titleVisibility: .visible) {
                     Button("确认生成") { Task { await submit(generate: true) } }
-                } message: { Text("请确认选中的是你的照片。身材照和单品照会发送给阿里云 Aidge，结果将保存到共享试衣记录。") }
+                } message: { Text("请确认左侧是你的照片。身材照和灵感图会发送给阿里云 Aidge，结果将保存到共享试衣记录。") }
             }
             if let result {
                 Section("试穿效果") {
@@ -64,6 +53,8 @@ struct FittingView: View {
                     Button("保存到相册") { Task { await savePhoto(result) } }
                 }
             }
+            ideaSection
+            portraitSection
             Section("最近试穿") {
                 ForEach(store.fittings) { row in
                     Button {
@@ -72,7 +63,7 @@ struct FittingView: View {
                         HStack {
                             RemotePhoto(url: row.photoUrl).frame(width: 70, height: 88)
                             VStack(alignment: .leading) {
-                                Text(row.garmentName)
+                                Text(row.title).lineLimit(2)
                                 Text(Beijing.label(row.createdAt)).font(.caption).foregroundStyle(.secondary)
                                 if row.status != "done" { Text(row.error.isEmpty ? "生成中" : row.error).font(.footnote) }
                             }
@@ -84,23 +75,73 @@ struct FittingView: View {
         .navigationTitle("AI 试衣")
         .disabled(busy).notice($notice)
         .task { if !busy { await load() } }
-        .refreshable { await load(); await store.loadItems() }
+        .task(id: store.ideasVersion) { await store.loadIdeas() }
+        .onChange(of: store.fittingIdea?.id) { result = nil }
+        .refreshable { await store.loadIdeas(force: true); await load() }
+    }
+
+    private var preview: some View {
+        HStack(spacing: 12) {
+            VStack {
+                Group {
+                    if case .upload(let image) = store.fittingSource {
+                        Image(uiImage: image).resizable().scaledToFit()
+                    } else if let url = historyPhoto?.photoUrl ?? portrait?.photoUrl {
+                        RemotePhoto(url: url, fit: true)
+                    } else if portrait == nil && failure == nil {
+                        ProgressView()
+                    } else {
+                        Label("添加身材照", systemImage: "person.crop.square")
+                    }
+                }.frame(maxWidth: .infinity).frame(height: 190)
+                Text(historyPhoto.map { "我的穿搭 · " + String(Beijing.label($0.createdAt).suffix(5)) } ?? "身材照")
+            }
+            VStack {
+                Group {
+                    if let url = store.fittingIdea?.photoUrl {
+                        RemotePhoto(url: url, fit: true)
+                    } else {
+                        Label("在下方选择", systemImage: "heart")
+                    }
+                }.frame(maxWidth: .infinity).frame(height: 190)
+                Text("灵感穿搭")
+            }
+        }.font(.subheadline).foregroundStyle(.secondary)
+    }
+
+    private var ideaSection: some View {
+        Section("从灵感选择") {
+            if let error = store.ideasError {
+                LoadError(message: error) { await store.loadIdeas(force: true) }
+            }
+            if store.ideas.isEmpty && !store.ideasLoading {
+                Button("收藏一张穿搭灵感", systemImage: "plus") { store.addIdea = true }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 10) {
+                        ForEach(store.ideas) { idea in
+                            if let url = idea.photoUrl {
+                                thumbnail(url, label: idea.note.isEmpty ? String(Beijing.label(idea.createdAt).suffix(5)) : idea.note,
+                                          selected: store.fittingIdea?.id == idea.id) {
+                                    store.fittingIdea = idea
+                                }
+                            }
+                        }
+                        if store.ideasLoading { ProgressView() }
+                        else if store.ideasPage?.hasMore == true {
+                            Button("加载更多") { Task { await store.loadIdeas(append: true) } }.buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private var portraitSection: some View {
         Section {
-            if case .upload(let image) = store.fittingSource {
-                Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 240)
+            if case .upload = store.fittingSource {
                 Button("保存为默认身材照") { Task { await submit(generate: false) } }
                 Button("放弃更换", role: .destructive) { store.fittingSource = .automatic }
-            } else if let photo = historyPhoto {
-                RemotePhoto(url: photo.photoUrl, fit: true).frame(height: 220)
-                Label("穿搭历史 · " + Beijing.label(photo.createdAt), systemImage: "calendar")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            } else if let url = portrait?.photoUrl {
-                RemotePhoto(url: url, fit: true).frame(height: 220)
-            } else if portrait == nil && failure == nil {
-                ProgressView("正在查找穿搭照…")
             }
             if let portrait, !portrait.records.isEmpty || portrait.photoUrl != nil {
                 photoStrip(portrait)
@@ -162,7 +203,7 @@ struct FittingView: View {
             VStack(spacing: 4) {
                 RemotePhoto(url: url, fit: true).frame(width: 66, height: 84)
                     .overlay { if selected { RoundedRectangle(cornerRadius: 12).strokeBorder(.indigo, lineWidth: 3) } }
-                Text(label).font(.caption).foregroundStyle(selected ? Color.indigo : Color.secondary)
+                Text(label).font(.caption).lineLimit(1).frame(width: 66).foregroundStyle(selected ? Color.indigo : Color.secondary)
             }
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -204,8 +245,8 @@ struct FittingView: View {
         defer { busy = false }
         do {
             if generate {
-                guard let id = selected?.id, hasPhoto else { throw Problem("请选择身材照和单品") }
-                var payload: [String: Any] = ["garment_id": id.description]
+                guard let idea = store.fittingIdea, let url = idea.photoUrl, hasPhoto else { throw Problem("请选择身材照和灵感图") }
+                var payload: [String: Any] = ["inspiration_id": idea.id.description, "inspiration_photo_path": url.path]
                 if let photo = historyPhoto {
                     for (key, value) in photo.tryonFields { payload[key] = value }
                 } else if case .upload(let image) = store.fittingSource {
@@ -214,8 +255,8 @@ struct FittingView: View {
                     payload["default_photo_path"] = url.path
                 }
                 let response = try await store.api.write("tryons", "POST", payload)
-                guard let url = response.photoUrl else { throw Problem("未收到图片，请刷新试穿记录") }
-                result = url
+                guard let generated = response.photoUrl else { throw Problem("未收到图片，请刷新试穿记录") }
+                result = generated
             } else if case .upload(let image) = store.fittingSource {
                 try await store.api.write("tryons/person", "PUT", ["photo": try image.upload()])
             }

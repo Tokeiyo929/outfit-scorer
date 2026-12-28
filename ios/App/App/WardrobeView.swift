@@ -54,7 +54,6 @@ struct WardrobeView: View {
                     }
                 }.buttonStyle(.plain)
                 .swipeActions {
-                    Button("试衣") { store.fittingID = item.id; store.tab = .fitting }.tint(.indigo)
                     Button("历史") { store.history(item.id) }.tint(.teal)
                 }
             }
@@ -136,7 +135,6 @@ struct ItemEditor: View {
                         ForEach(wear.mates) { mate in Text("搭配 \(mate.name) · \(mate.n) 次") }
                     }
                     Button("查看历史搭配") { dismiss(); store.history(item.id) }
-                    Button("去试衣") { dismiss(); store.fittingID = item.id; store.tab = .fitting }
                 }
                 Section {
                     Button("删除单品", role: .destructive) { confirm = true }
@@ -181,11 +179,11 @@ struct ItemEditor: View {
             if let item {
                 if !delete { fields["photo"] = try image?.upload() }
                 try await store.api.write("items/\(item.id)", delete ? "DELETE" : "PUT", delete ? nil : fields)
+                if (delete || image != nil), let url = item.photoUrl { PhotoCache.shared.remove(url) }
                 if delete || category != item.category {
                     if store.draft.topID == item.id { store.draft.topID = nil }
                     if store.draft.bottomID == item.id { store.draft.bottomID = nil }
                 }
-                if delete && store.fittingID == item.id { store.fittingID = nil }
             } else if let image {
                 try await store.api.write("items", "POST", ["item": fields, "photo": try image.upload()])
             } else { throw Problem("请先选择照片") }

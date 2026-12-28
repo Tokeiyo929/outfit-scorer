@@ -100,8 +100,15 @@ final class FixtureProtocol: URLProtocol {
                  "photo_url":Self.photo + "/\(index)"]
             }
             json = ["photo_url":NSNull(), "records":photos, "has_more":false]
-        case ("GET", "/api/tryons"): json = ["items":[["id":"91","status":"done","error":"","garment_name":"毛衣","photo_url":Self.photo,"created_at":Self.date]]]
+        case ("GET", "/api/tryons"): json = ["items":[["id":"91","status":"done","error":"","title":"通勤搭配","photo_url":Self.photo,"created_at":Self.date]]]
         case ("POST", "/api/records"): json = ["ok":true, "id":"40"]
+        case ("GET", _) where url.host == "fixture.cos.test.myqcloud.com":
+            guard query?.contains(URLQueryItem(name: "q-signature", value: "first")) == true else {
+                client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+                return
+            }
+            respond(Self.image(path).pngData()!, url)
+            return
         case ("GET", _) where url.host == "fixture.invalid":
             respond(Self.image(path).pngData()!, url)
             return
@@ -135,6 +142,19 @@ final class FixtureProtocol: URLProtocol {
     }
 
     private static func test(_ api: API) async throws {
+        let cacheURL = "https://fixture.cos.test.myqcloud.com/outfit/\(UUID().uuidString).jpg?q-signature="
+        let firstURL = URL(string: cacheURL + "first")!
+        let rotated = URL(string: cacheURL + "rotated")!
+        let disk = URLCache(memoryCapacity: 0, diskCapacity: 8 * 1024 * 1024,
+                            directory: directory.appending(path: "test-cache"))
+        let cache = PhotoCache(disk: disk)
+        async let first = cache.image(firstURL, api: api)
+        async let second = cache.image(firstURL, api: api)
+        let (a, b) = try await (first, second)
+        let hit = try await cache.image(rotated, api: api)
+        guard a === b, a === hit else { throw Problem("photo memory cache") }
+        let restored = try await PhotoCache(disk: disk).image(rotated, api: api)
+        guard restored.size == a.size else { throw Problem("photo disk cache") }
         let items = try await api.wardrobe()
         let page: RecordPage = try await api.get("records")
         guard let record = page.records.first, items.count == 3 else { throw Problem("fixture") }
@@ -211,6 +231,16 @@ final class FixtureProtocol: URLProtocol {
         s.viewing = nil
         s.tab = .history
         try await shot("history") { !s.records.isEmpty }
+        let ideasLoaded = s.ideasPage?.loadedAt
+        let historyLoaded = s.historyPage?.loadedAt
+        s.tab = .ideas
+        try await Task.sleep(for: .milliseconds(700))
+        s.tab = .history
+        try await Task.sleep(for: .milliseconds(700))
+        guard ideasLoaded != nil, historyLoaded != nil,
+              s.ideasPage?.loadedAt == ideasLoaded, s.historyPage?.loadedAt == historyLoaded else {
+            throw Problem("list reloaded on tab switch")
+        }
         s.editingRecord = s.records.first
         try await shot("edit")
         s.editingRecord = nil
@@ -218,7 +248,7 @@ final class FixtureProtocol: URLProtocol {
         s.showingStats = true
         try await shot("stats") { s.stats != nil }
         s.showingStats = false
-        s.fittingID = s.items.first?.id
+        s.fittingIdea = s.ideas.first
         s.tab = .fitting
         try await shot("fitting") { !s.fittings.isEmpty }
     }

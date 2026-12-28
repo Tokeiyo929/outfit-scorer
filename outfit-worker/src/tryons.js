@@ -3,16 +3,8 @@ import { json, pagination } from "./http.js";
 import { cosSignedUrl, parsePhoto, storePhoto } from "./photos.js";
 
 /* ---------------- AI 试穿（阿里云 Aidge 电商经营助手 AiTryOn，同步接口） ---------------- */
-/* Aidge 支持 14 个服装配饰品类且不传 ClothType 时自动识别，所以衣柜全品类都能试 */
 const AIDGE_HOST = "https://aidge.cn-beijing.aliyuncs.com";
 const AIDGE_VERSION = "2026-04-28";
-
-function tryonSlotOf(category) {
-  // 仅用于记录显示：上衣类/裤子/其他
-  if (["打底", "毛衣", "外套", "内着"].includes(category)) return "top";
-  if (category === "裤子") return "bottom";
-  return "";
-}
 
 /* RFC3986 百分号编码（阿里云 POP 签名要求：~ ! 不编码） */
 function popEncode(s) {
@@ -84,11 +76,12 @@ async function aidgeCall(env, bizParams) {
   }
 }
 
-/* 调 AiTryOn：人像 + 服装图（COS 签名 URL），返回结果图临时 URL */
-async function tryonGenerate(env, personUrl, garmentUrl) {
+/* 身材照提供人物，灵感图提供参考穿搭。 */
+async function tryonGenerate(env, personUrl, inspirationUrl) {
   const data = await aidgeCall(env, {
     ModelImageUrl: personUrl,
-    ClothImageUrl: garmentUrl,
+    ClothImageUrl: inspirationUrl,
+    ClothType: "tops_and_bottoms",
     Resolution: "1K",
     Mode: "lite", // lite 便宜够用；plus 更稳但更贵
     Quality: "high",
@@ -120,8 +113,11 @@ async function fetchImageBytes(url) {
 /* 发起试穿（同步）：使用指定穿搭、上传的人像或默认身材照 → 先落 processing 行 →
    Aidge 同步生图（最长约 55s）→ 结果图转存 COS → 更新 done/failed，一次请求返回 photo_url */
 async function tryonCreate(env, body) {
-  const garmentId = String((body && body.garment_id) || "");
-  if (!/^[1-9]\d{0,17}$/.test(garmentId)) return json({ error: "非法 garment_id" }, 400);
+  const ideaId = body?.inspiration_id;
+  if (typeof ideaId !== "string" || !/^[1-9]\d{0,17}$/.test(ideaId) ||
+      typeof body.inspiration_photo_path !== "string" || !body.inspiration_photo_path || "garment_id" in body) {
+    return json({ error: "请选择要试穿的灵感图" }, 400);
+  }
   const parsed = parsePhoto(body && body.person_photo);
   if (parsed && parsed.error) return json({ error: parsed.error }, parsed.status || 413);
   const fromHistory = "person_record_id" in body || "person_photo_path" in body;
@@ -131,11 +127,10 @@ async function tryonCreate(env, body) {
   }
 
   const sql = await database(env);
-  const gRows = await sql`SELECT id, name, category, photo_key FROM garments WHERE id = ${garmentId}`;
-  if (!gRows.length) return json({ error: "衣服不存在" }, 404);
-  const g = gRows[0];
-  // Aidge 支持上装/外套/下装/连衣裙/袜子/鞋/帽/包等 14 品类且自动识别，无照片才拒绝
-  if (!g.photo_key) return json({ error: "这件单品还没有照片，先去仓库拍一张" }, 400);
+  const [idea] = await sql`SELECT photo_key, note FROM outfit_inspirations WHERE id = ${ideaId}`;
+  if (!idea?.photo_key || "/" + idea.photo_key !== body.inspiration_photo_path) {
+    return json({ error: "灵感图已删除或更换，请重新选择" }, 409);
+  }
 
   let personKey;
   if (fromHistory) {
@@ -159,15 +154,15 @@ async function tryonCreate(env, body) {
     }
   }
 
-  const rows = await sql`INSERT INTO outfit_tryons (garment_id, garment_name, garment_slot, person_key, status)
-    VALUES (${garmentId}, ${g.name || g.category}, ${tryonSlotOf(g.category)}, ${personKey}, 'processing')
+  const rows = await sql`INSERT INTO outfit_tryons (inspiration_id, inspiration_note, person_key, status)
+    VALUES (${ideaId}, ${idea.note}, ${personKey}, 'processing')
     RETURNING id, created_at`;
   const id = rows[0].id;
 
   try {
     const personUrl = await cosSignedUrl(env, personKey);
-    const garmentUrl = await cosSignedUrl(env, g.photo_key);
-    const gen = await tryonGenerate(env, personUrl, garmentUrl);
+    const inspirationUrl = await cosSignedUrl(env, idea.photo_key);
+    const gen = await tryonGenerate(env, personUrl, inspirationUrl);
     const img = await fetchImageBytes(gen.url);
     const key = await storePhoto(env, img);
     await sql`UPDATE outfit_tryons SET status = 'done', result_key = ${key}, error = '' WHERE id = ${id}`;
@@ -184,43 +179,32 @@ async function tryonCreate(env, body) {
   }
 }
 
-/* 查单个试穿：同步模式下无外部任务可轮询，直接透传行状态 */
-async function tryonGet(env, id) {
-  const sql = await database(env);
-  const rows = await sql`SELECT * FROM outfit_tryons WHERE id = ${id}`;
-  if (!rows.length) return json({ error: "试穿记录不存在" }, 404);
-  const r = rows[0];
+async function signTryon(env, r) {
   const out = {
     id: r.id,
     created_at: r.created_at,
     status: r.status,
-    garment_id: r.garment_id,
-    garment_name: r.garment_name,
-    garment_slot: r.garment_slot,
+    inspiration_id: r.inspiration_id,
+    title: r.inspiration_id ? (r.inspiration_note || "灵感穿搭") : (r.garment_name || "试穿记录"),
     error: r.error || "",
   };
   if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
-  return json(out);
+  return out;
+}
+
+async function tryonGet(env, id) {
+  const sql = await database(env);
+  const [row] = await sql`SELECT * FROM outfit_tryons WHERE id = ${id}`;
+  if (!row) return json({ error: "试穿记录不存在" }, 404);
+  return json(await signTryon(env, row));
 }
 
 async function listTryons(env, url) {
   const { limit } = pagination(url, 50);
   const sql = await database(env);
-  const rows = await sql`SELECT id, created_at, garment_id, garment_name, garment_slot, result_key, status, error
+  const rows = await sql`SELECT id, created_at, inspiration_id, inspiration_note, garment_name, result_key, status, error
     FROM outfit_tryons ORDER BY created_at DESC, id DESC LIMIT ${limit}`;
-  const items = await Promise.all(rows.map(async r => {
-    const out = {
-      id: r.id,
-      created_at: r.created_at,
-      status: r.status,
-      garment_id: r.garment_id,
-      garment_name: r.garment_name,
-      garment_slot: r.garment_slot,
-      error: r.error || "",
-    };
-    if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
-    return out;
-  }));
+  const items = await Promise.all(rows.map(r => signTryon(env, r)));
   return json({ items });
 }
 

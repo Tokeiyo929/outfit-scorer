@@ -8,6 +8,19 @@ struct CoreTests {
         precondition(ids.map(\.description) == ["1","2","9007199254740993"])
         let zero: Key? = try? API.decode(Data("0".utf8))
         precondition(zero == nil)
+        let photo = "https://bucket.cos.ap-guangzhou.myqcloud.com/outfit/photo.jpg"
+        let signed = URL(string: photo + "?q-ak=abc&q-sign-time=1;2&q-signature=old")!
+        precondition(API.photoKey(signed) == URL(string: photo))
+        precondition(API.photoKey(URL(string: photo + "?q-signature=new")!) == API.photoKey(signed))
+        precondition(API.photoKey(URL(string: photo + "?size=small&q-signature=new")!) != API.photoKey(signed))
+        precondition(API.photoKey(URL(string: photo + ".new?q-signature=old")!) != API.photoKey(signed))
+        let other = URL(string: "https://example.org/test?q-signature=1")!
+        precondition(API.photoKey(other) == other)
+        let cached = ListPageState(version: 2, query: [:], hasMore: true)
+        precondition(cached.isFresh(version: 2, query: [:], now: cached.loadedAt.addingTimeInterval(299)))
+        precondition(!cached.isFresh(version: 2, query: [:], now: cached.loadedAt.addingTimeInterval(300)))
+        precondition(!cached.isFresh(version: 3, query: [:]))
+        precondition(!cached.isFresh(version: 2, query: ["color":"蓝色"]))
         let history = Data("""
         {"records":[{"id":"42","created_at":"2026-12-20T21:35:00.000Z","score":88,
           "top":{"name":"白色","hex":"#FFFFFF","hsl":""},"bottom":{"name":"黑色","hex":"#000000","hsl":""},

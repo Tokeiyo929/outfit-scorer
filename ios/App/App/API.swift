@@ -14,6 +14,19 @@ struct API {
     static let base = URL(string: "https://outfit.tuqingyu.xyz/api/")!
     private static let worker = URL(string: "https://outfit-worker.keiyokaze.workers.dev/api/")!
 
+    // COS 每次签名都会改变查询参数，换图则会产生全新的对象路径。
+    static func photoKey(_ url: URL) -> URL {
+        guard url.scheme == "https", let host = url.host, host.contains(".cos."),
+              host.hasSuffix(".myqcloud.com"),
+              var parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let items = parts.queryItems else { return url }
+        let auth = ["q-sign-algorithm", "q-ak", "q-sign-time", "q-key-time",
+                    "q-header-list", "q-url-param-list", "q-signature"]
+        let remaining = items.filter { !auth.contains($0.name) }
+        parts.queryItems = remaining.isEmpty ? nil : remaining
+        return parts.url ?? url
+    }
+
     static func decode<T: Decodable>(_ data: Data) throws -> T {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
