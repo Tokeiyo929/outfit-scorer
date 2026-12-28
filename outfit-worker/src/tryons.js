@@ -38,7 +38,18 @@ async function aidgeAuthParams(env, bizParams) {
   return biz;
 }
 
-/* Aidge 统一外呼：同步生图最长 55s；响应非 JSON / Success=false 都带上原文报错 */
+// DownstreamUnavailable 也可能来自服装识别失败，不能据此自动重试付费请求。
+function tryonMessage(message) {
+  if (/primary_item_index|must identify an eligible item/i.test(message)) {
+    return "未能从灵感图中识别出可试穿的服装。请选择衣服清晰、无遮挡的单人穿搭照，截图请先裁掉工具栏和多余背景。";
+  }
+  if (/DownstreamUnavailable|service temporarily unavailable/i.test(message)) {
+    return "试穿服务暂时不可用，请稍后再试。";
+  }
+  return message;
+}
+
+/* Aidge 同步生成，每次确认只提交一次。 */
 async function aidgeCall(env, bizParams) {
   const params = await aidgeAuthParams(env, {
     Action: "AiTryOn", Version: AIDGE_VERSION,
@@ -59,13 +70,12 @@ async function aidgeCall(env, bizParams) {
     });
     const text = await res.text();
     let data = null;
-    try { data = JSON.parse(text); } catch (e) { /* 非 JSON 也带上原文报错 */ }
-    if (!res.ok || !data) {
-      const msg = (data && (data.Message || data.Code)) || text.slice(0, 200);
-      throw new Error(`Aidge ${res.status}: ${msg}`);
-    }
-    if (data.Success === false) {
-      throw new Error(`Aidge ${data.Code || ""}: ${data.Message || "调用失败"}`.slice(0, 300));
+    try { data = JSON.parse(text); } catch { /* 网关可能返回非 JSON 响应 */ }
+    if (!res.ok || !data || data.Success === false || !data.Data?.ImageUrl) {
+      console.error("[aidge]", res.status, data?.Code, data?.RequestId);
+      const code = data?.Code || (res.status >= 500 ? "DownstreamUnavailable" : res.status);
+      const message = tryonMessage(`Aidge ${code}: ${data?.Message || "未返回试穿图片"}`);
+      throw new Error(message.replace(/https?:\/\/\S+/gi, "[图片地址]").slice(0, 300));
     }
     return data;
   } catch (e) {
@@ -76,18 +86,14 @@ async function aidgeCall(env, bizParams) {
   }
 }
 
-/* 身材照提供人物，灵感图提供参考穿搭。 */
+/* 不指定 ClothType，让 Aidge 根据灵感图识别服装类别。 */
 async function tryonGenerate(env, personUrl, inspirationUrl) {
   const data = await aidgeCall(env, {
     ModelImageUrl: personUrl,
     ClothImageUrl: inspirationUrl,
-    ClothType: "tops_and_bottoms",
     Resolution: "1K",
-    Mode: "lite", // lite 便宜够用；plus 更稳但更贵
-    Quality: "high",
   });
-  const d = (data && data.Data) || {};
-  if (!d.ImageUrl) throw new Error("Aidge 未返回结果图：" + (data.Message || "").slice(0, 200));
+  const d = data.Data;
   return { url: d.ImageUrl, width: d.ImageWidth || "", height: d.ImageHeight || "" };
 }
 
@@ -110,6 +116,25 @@ async function fetchImageBytes(url) {
 }
 
 /* ---------------- 试穿 handlers ---------------- */
+function hasPhotoHeader(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  // PNG 的第一个块必须是长度为 13 的 IHDR，仅检查文件签名会放过损坏的默认照。
+  const png = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82];
+  return bytes.length >= 33 && png.every((byte, index) => bytes[index] === byte);
+}
+
+async function defaultPhotoUrl(env, key) {
+  if (!key) return null;
+  const url = await cosSignedUrl(env, key);
+  try {
+    const response = await fetch(url, { headers: { Range: "bytes=0-32" }, signal: AbortSignal.timeout(5000) });
+    if (!response.ok) return null;
+    return hasPhotoHeader(new Uint8Array(await response.arrayBuffer())) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /* 发起试穿（同步）：使用指定穿搭、上传的人像或默认身材照 → 先落 processing 行 →
    Aidge 同步生图（最长约 55s）→ 结果图转存 COS → 更新 done/failed，一次请求返回 photo_url */
 async function tryonCreate(env, body) {
@@ -120,6 +145,7 @@ async function tryonCreate(env, body) {
   }
   const parsed = parsePhoto(body && body.person_photo);
   if (parsed && parsed.error) return json({ error: parsed.error }, parsed.status || 413);
+  if (parsed && !hasPhotoHeader(parsed.buf)) return json({ error: "身材照文件损坏，请重新选择" }, 400);
   const fromHistory = "person_record_id" in body || "person_photo_path" in body;
   if (fromHistory && (parsed || typeof body.person_record_id !== "string" || !/^[1-9]\d{0,17}$/.test(body.person_record_id) ||
       typeof body.person_photo_path !== "string" || !body.person_photo_path)) {
@@ -151,6 +177,9 @@ async function tryonCreate(env, body) {
     if (!personKey) return json({ error: "请选择历史穿搭照或添加身材照" }, 400);
     if (body.default_photo_path != null && body.default_photo_path !== "/" + personKey) {
       return json({ error: "默认身材照已更换，请重新确认" }, 409);
+    }
+    if (!await defaultPhotoUrl(env, personKey)) {
+      return json({ error: "默认身材照无法读取，请从穿搭历史选择一张照片" }, 409);
     }
   }
 
@@ -186,7 +215,7 @@ async function signTryon(env, r) {
     status: r.status,
     inspiration_id: r.inspiration_id,
     title: r.inspiration_id ? (r.inspiration_note || "灵感穿搭") : (r.garment_name || "试穿记录"),
-    error: r.error || "",
+    error: tryonMessage(r.error || ""),
   };
   if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
   return out;
@@ -220,7 +249,7 @@ async function personGet(env, url) {
     id: r.id, created_at: r.created_at, photo_url: await cosSignedUrl(env, r.photo_key),
   })));
   return json({
-    photo_url: person?.v ? await cosSignedUrl(env, person.v) : null,
+    photo_url: await defaultPhotoUrl(env, person?.v),
     records, has_more: rows.length > limit,
   });
 }
@@ -230,6 +259,7 @@ async function personPut(env, body) {
   const parsed = parsePhoto(body && body.photo);
   if (!parsed) return json({ error: "photo 数据URL缺失或格式不对" }, 400);
   if (parsed.error) return json({ error: parsed.error }, parsed.status || 413);
+  if (!hasPhotoHeader(parsed.buf)) return json({ error: "身材照文件损坏，请重新选择" }, 400);
   const sql = await database(env);
   const key = await storePhoto(env, parsed);
   await sql`INSERT INTO outfit_meta (k, v) VALUES ('person_photo_key', ${key})

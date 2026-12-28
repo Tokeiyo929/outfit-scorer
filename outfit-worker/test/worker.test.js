@@ -13,7 +13,9 @@ const requests = [];
 const storage = [];
 const modelImages = [];
 const referenceImages = [];
-const photo = "data:image/jpeg;base64,YQ==";
+const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==";
+let defaultHeader;
+let generationError;
 
 // 保留 Neon 的实际 SQL 构造、参数编码和响应解析，仅把 HTTP 传输接到内存 PostgreSQL。
 async function execute(conn, { query, params }) {
@@ -49,10 +51,13 @@ test.before(async () => {
       const inputs = new URLSearchParams(options.body);
       modelImages.push(new URL(inputs.get("ModelImageUrl")).pathname);
       referenceImages.push(new URL(inputs.get("ClothImageUrl")).pathname);
-      assert.equal(inputs.get("ClothType"), "tops_and_bottoms");
+      assert.equal(inputs.has("ClothType"), false);
+      assert.equal(inputs.get("Resolution"), "1K");
+      if (generationError) return Response.json(generationError.body, { status: generationError.status });
       return Response.json({ Success: true, Data: { ImageUrl: "https://local/generated.png" } });
     }
     if (url === "https://local/generated.png") return new Response(new Uint8Array([1, 2]), { headers: { "content-type": "image/png" } });
+    if (options.headers?.Range === "bytes=0-32") return new Response(defaultHeader, { status: 206 });
     storage.push([options.method, new URL(url).pathname]);
     return new Response(null, { status: 200 });
   });
@@ -64,6 +69,8 @@ test.beforeEach(async () => {
   await db.exec("DELETE FROM outfit_meta WHERE k = 'person_photo_key'");
   modelImages.length = 0;
   referenceImages.length = 0;
+  defaultHeader = new Uint8Array([255, 216, 255, 224]);
+  generationError = null;
   requests.length = 0;
   storage.length = 0;
 });
@@ -249,4 +256,46 @@ test("灵感试穿不依赖衣橱，删除收藏后生成结果仍可查看，�
   const { items } = await call("tryons");
   assert.equal(items[0].id, record.id);
   assert.equal(items[1].title, "毛衣");
+});
+
+test("损坏的默认照不参与预选，也不能提交到生成服务", async () => {
+  const idea = await call("inspirations", "POST", { photo });
+  const record = await call("records", "POST", { photo });
+  await call("tryons/person", "PUT", { photo });
+  defaultHeader = new Uint8Array(33);
+  defaultHeader.set([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 82, 15, 223, 78, 73, 72, 68, 82]);
+  const portraits = await call("tryons/person");
+  assert.equal(portraits.photo_url, null);
+  assert.equal(portraits.records[0].id, record.id);
+  await call("tryons", "POST", reference(idea), 409);
+  const broken = "data:image/png;base64," + Buffer.from(defaultHeader).toString("base64");
+  await call("tryons/person", "PUT", { photo: broken }, 400);
+  await call("tryons", "POST", { ...reference(idea), person_photo: broken }, 400);
+  assert.equal(modelImages.length, 0);
+  assert.deepEqual((await call("tryons")).items, []);
+  defaultHeader.set([0, 0, 0, 13, 73, 72, 68, 82], 8);
+  assert.ok((await call("tryons/person")).photo_url);
+});
+
+test("区分 Aidge 无法识别服装与服务中断，每次确认只发一次请求", async () => {
+  env.AIDGE_ACCESS_KEY_ID = "test";
+  env.AIDGE_ACCESS_KEY_SECRET = "test";
+  const idea = await call("inspirations", "POST", { photo });
+  await call("tryons/person", "PUT", { photo });
+  const failure = { Success: false, Code: "DownstreamUnavailable", Message:
+    "Service temporarily unavailable, details: primary_item_index must identify an eligible item in the original items array" };
+  for (const status of [200, 503]) {
+    generationError = { status, body: failure };
+    const res = await call("tryons", "POST", reference(idea), 502);
+    assert.match(res.error, /未能从灵感图中识别/);
+    assert.equal((await call("tryons/" + res.id)).error, res.error);
+  }
+  generationError = { status: 503, body: { ...failure, Message: "Service temporarily unavailable" } };
+  const unavailable = await call("tryons", "POST", reference(idea), 502);
+  assert.match(unavailable.error, /暂时不可用/);
+  assert.equal(modelImages.length, 3);
+  await db.query("UPDATE outfit_tryons SET error = $1 WHERE id = $2", [
+    "Aidge DownstreamUnavailable: " + failure.Message, unavailable.id,
+  ]);
+  assert.match((await call("tryons")).items[0].error, /未能从灵感图中识别/);
 });
