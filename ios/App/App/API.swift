@@ -52,19 +52,20 @@ struct API {
             return try await Self.decode(data(URLRequest(url: url, timeoutInterval: timeout)))
         }
 
-        guard ["records", "tryons/person", "tryons", "inspirations"].contains(path) else { return try await read(Self.base, timeout: 30) }
+        guard ["records", "items", "tryons/person", "tryons", "inspirations"].contains(path) else { return try await read(Self.base, timeout: 30) }
         do {
             return try await read(Self.base, timeout: 20)
-        } catch let error as URLError {
-            // 仅在读取记录遇到连接故障时切换到同一 Worker 的备用域名。
-            switch error.code {
-            case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .networkConnectionLost,
-                 .secureConnectionFailed, .timedOut:
-                try Task.checkCancellation()
-                return try await read(Self.worker, timeout: 10)
-            default:
-                throw error
-            }
+        } catch let error as URLError where Self.canSwitchHost(error) {
+            try Task.checkCancellation()
+            return try await read(Self.worker, timeout: 10)
+        }
+    }
+
+    private static func canSwitchHost(_ error: URLError) -> Bool {
+        switch error.code {
+        case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .networkConnectionLost,
+             .secureConnectionFailed, .timedOut: return true
+        default: return false
         }
     }
 
@@ -77,11 +78,30 @@ struct API {
 
     @discardableResult
     func write(_ path: String, _ method: String, _ body: [String: Any]? = nil) async throws -> Receipt {
-        var request = URLRequest(url: Self.base.appending(path: path), timeoutInterval: path == "tryons" ? 75 : 45)
+        let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
+        return try await send(Self.base.appending(path: path), method, payload, timeout: path == "tryons" ? 75 : 45)
+    }
+
+    // 仅新增单品有服务端去重保证。两次上传使用相同的草稿编号和字节。
+    @discardableResult
+    func createItem(_ fields: [String: Any], photo: String, requestID: UUID) async throws -> Receipt {
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "item": fields, "photo": photo, "request_id": requestID.uuidString
+        ], options: [.withoutEscapingSlashes])
+        do {
+            return try await send(Self.base.appending(path: "items"), "POST", payload, timeout: 105)
+        } catch let error as URLError where Self.canSwitchHost(error) {
+            try Task.checkCancellation()
+            return try await send(Self.worker.appending(path: "items"), "POST", payload, timeout: 105)
+        }
+    }
+
+    private func send(_ url: URL, _ method: String, _ payload: Data?, timeout: TimeInterval) async throws -> Receipt {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
-        if let body {
+        if let payload {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.httpBody = payload
         }
         let result: Receipt = try await Self.decode(data(request))
         guard result.ok, method != "POST" || result.id != nil else { throw Problem("服务器未确认保存结果，请刷新后核对") }

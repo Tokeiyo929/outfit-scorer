@@ -79,6 +79,7 @@ struct ItemEditor: View {
     @State private var original: UIImage?
     @State private var previewError: String?
     @State private var wear: Wear?
+    @State private var requestID = UUID()
     @State private var busy = false
     @State private var confirm = false
     @State private var notice: Notice?
@@ -149,7 +150,11 @@ struct ItemEditor: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { CloseButton() }
             ToolbarItem(placement: .confirmationAction) {
-                Button("保存") { Task { await save() } }.disabled(color == nil || busy)
+                if busy {
+                    ProgressView().accessibilityLabel("正在保存单品")
+                } else {
+                    Button("保存") { Task { await save() } }.disabled(color == nil)
+                }
             }
         }
         .disabled(busy).interactiveDismissDisabled(busy)
@@ -185,10 +190,12 @@ struct ItemEditor: View {
                     if store.draft.bottomID == item.id { store.draft.bottomID = nil }
                 }
             } else if let image {
-                try await store.api.write("items", "POST", ["item": fields, "photo": try image.upload()])
+                try await store.api.createItem(fields, photo: image.garmentUpload(), requestID: requestID)
             } else { throw Problem("请先选择照片") }
             store.version += 1
             dismiss()
+        } catch is URLError where item == nil {
+            notice = Notice("网络连接中断，暂时无法确认是否已保存。请保持此页面打开，联网后再点「保存」，同一单品不会重复添加。")
         } catch { notice = Notice(error.localizedDescription) }
     }
 }

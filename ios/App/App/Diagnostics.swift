@@ -82,7 +82,20 @@ final class FixtureProtocol: URLProtocol {
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         let summary = query?.first { $0.name == "summary" }?.value
         switch (request.httpMethod, path) {
-        case ("GET", "/api/items"): json = ["items":Self.garments, "has_more":false]
+        case ("GET", "/api/items"), ("POST", "/api/items"):
+            if url.host == API.base.host {
+                client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+                return
+            }
+            guard url.host == "outfit-worker.keiyokaze.workers.dev" else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            if request.httpMethod == "POST" {
+                json = ["ok":true, "id":"41"]
+            } else {
+                json = ["items":Self.garments, "has_more":false]
+            }
         case ("GET", "/api/records") where summary == "wear":
             json = ["wear":["n":5, "avg":82, "last":"前天", "best":["score":96,"date":"2026-12-20"] as [String:Any], "mates":[]] as [String:Any]]
         case ("GET", "/api/records") where summary == "1":
@@ -180,6 +193,9 @@ final class FixtureProtocol: URLProtocol {
         let restored = try await PhotoCache(disk: disk).image(rotated, api: api)
         guard restored.size == a.size else { throw Problem("photo disk cache") }
         let items = try await api.wardrobe()
+        let itemPhoto = try FixtureProtocol.image("/photo/top").garmentUpload()
+        let added = try await api.createItem(["category":"毛衣"], photo: itemPhoto, requestID: UUID())
+        guard added.id?.value == 41 else { throw Problem("item upload fallback") }
         let page: RecordPage = try await api.get("records")
         guard let record = page.records.first, items.count == 3 else { throw Problem("fixture") }
         let retried: RecordPage = try await api.get("records", ["offset":"0", "photos":"outfit"])

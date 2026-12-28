@@ -93,8 +93,41 @@ test("严格路由、日期和图片输入", async () => {
   await call("items/1.5", "DELETE", undefined, 400);
   await call("records?day=2025-02-29", "GET", undefined, 400);
   await call("items", "POST", { photo: "data:image/jpeg;base64,!" }, 400);
+  await call("items", "POST", { request_id: "invalid", photo }, 400);
   assert.equal(storage.length, 0);
   assert.equal(requests.length, 0);
+});
+
+test("新增单品回执丢失时复用原记录，不覆盖字段或重复上传", async () => {
+  const request = { request_id: crypto.randomUUID(), photo, item: { name: "蓝色上衣", category: "毛衣" } };
+  const original = await call("items", "POST", request);
+  const repeated = await call("items", "POST", request);
+  assert.equal(repeated.id, original.id);
+  assert.equal(repeated.photo_key, original.photo_key);
+  assert.equal(repeated.created_at, original.created_at);
+  await call("items", "POST", { ...request, item: { name: "另一个名称" } }, 409);
+  await call("items", "POST", { ...request, photo: photo.replace("SkZJ", "AAAB") }, 409);
+  assert.equal(storage.length, 1);
+  const { items } = await call("items");
+  assert.equal(items.length, 1);
+  assert.equal(items[0].name, request.item.name);
+  assert.equal(items[0].create_id, undefined);
+  const other = await call("items", "POST", { ...request, request_id: crypto.randomUUID() });
+  assert.notEqual(other.id, original.id);
+});
+
+test("主备域名并发保存同一单品只保留一条记录和一份照片", async () => {
+  const body = { request_id: crypto.randomUUID(), photo, item: { category: "裤子" } };
+  const [a, b] = await Promise.all([call("items", "POST", body), call("items", "POST", body)]);
+  assert.equal(a.id, b.id);
+  assert.equal(a.photo_key, b.photo_key);
+  assert.equal((await call("items")).items.length, 1);
+  const keys = new Set();
+  for (const [method, path] of storage) {
+    if (method === "PUT") keys.add(path);
+    if (method === "DELETE") keys.delete(path);
+  }
+  assert.deepEqual([...keys], ["/" + a.photo_key]);
 });
 
 test("不提供网页、旧路径或跨域访问", async () => {

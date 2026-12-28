@@ -26,6 +26,8 @@
 
 [IdeaLibrary](ios/App/App/Inspiration/IdeaLibrary.swift) 管理收藏、分页和当前灵感，供首页和试衣选择器共用。[FittingRoom](ios/App/App/Fitting/FittingRoom.swift) 管理身材照、试穿记录、生成和结果。确认时使用同一份 TryOnRequest 核对照片路径。只读请求可切换备用域名，生成请求不会自动重试。
 
+新增单品时，iOS 会将照片压缩到 512 KiB 以内，每次打开添加页分配一个 `request_id`。连接中断时自动切换一次备用域名，同一页面内再次保存沿用原编号。Worker 通过唯一索引去重，同一编号对应的内容发生变化且原记录已保存时返回 409。部署时先更新 Worker，再安装客户端。
+
 ## 验证
 
 在 macOS 仓库根目录运行核心回归和设备构建。

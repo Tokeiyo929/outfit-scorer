@@ -64,6 +64,16 @@ async function addTryonInspiration(sql) {
   ]);
 }
 
+async function addItemRequestIds(sql) {
+  await sql.transaction([
+    sql`ALTER TABLE garments ADD COLUMN IF NOT EXISTS create_id UUID,
+      ADD COLUMN IF NOT EXISTS create_hash TEXT`,
+    sql`CREATE UNIQUE INDEX IF NOT EXISTS garments_create_id_idx ON garments (create_id)`,
+    sql`INSERT INTO outfit_meta (k, v) VALUES ('schema', '3')
+      ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`,
+  ]);
+}
+
 let schemaPromise;
 function ensureSchema(sql) {
   if (!schemaPromise) {
@@ -72,8 +82,9 @@ function ensureSchema(sql) {
       const [schema] = await sql`SELECT to_regclass('outfit_meta') AS meta`;
       if (schema.meta) {
         const [version] = await sql`SELECT v FROM outfit_meta WHERE k = 'schema'`;
-        if (version?.v === "2") return;
-        if (version?.v === "1") return addTryonInspiration(sql);
+        if (version?.v === "3") return;
+        if (version?.v === "1") await addTryonInspiration(sql);
+        if (version?.v === "1" || version?.v === "2") return addItemRequestIds(sql);
       }
       await renameLegacyTables(sql);
 
@@ -159,6 +170,7 @@ function ensureSchema(sql) {
         await sql`INSERT INTO outfit_meta (k, v) VALUES ('garment_backfill_v1', '1') ON CONFLICT DO NOTHING`;
       }
       await addTryonInspiration(sql);
+      await addItemRequestIds(sql);
     })().catch(error => { schemaPromise = null; throw error; });
   }
   return schemaPromise;

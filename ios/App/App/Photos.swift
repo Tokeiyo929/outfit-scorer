@@ -22,6 +22,17 @@ extension UIImage {
         return "data:image/jpeg;base64," + jpeg.base64EncodedString()
     }
 
+    // 单品图控制在 512 KiB 以内，较小的照片保留原有清晰度。
+    func garmentUpload() throws -> String {
+        let settings: [(CGFloat, CGFloat)] = [(1600, 0.84), (1280, 0.78), (1024, 0.72), (800, 0.65)]
+        for (edge, quality) in settings {
+            if let jpeg = rendered(maxEdge: edge).jpegData(compressionQuality: quality), jpeg.count <= 512 * 1024 {
+                return "data:image/jpeg;base64," + jpeg.base64EncodedString()
+            }
+        }
+        throw Problem("单品照片压缩失败，请更换照片")
+    }
+
     func pixels() -> Pixels? {
         guard let image = cgImage else { return nil }
         let width = 180, height = 220
@@ -139,10 +150,19 @@ struct PhotoInput: View {
         .task(id: selection) {
             guard let selection else { return }
             do {
-                guard let bytes = try await selection.loadTransferable(type: Data.self),
+                let data: Data?
+                do {
+                    data = try await selection.loadTransferable(type: Data.self)
+                } catch let error as URLError where error.code == .networkConnectionLost {
+                    try Task.checkCancellation()
+                    data = try await selection.loadTransferable(type: Data.self)
+                }
+                guard let bytes = data,
                       let image = UIImage(data: bytes) else { throw Problem("无法读取所选照片") }
                 try Task.checkCancellation()
                 onPick(image.rendered(maxEdge: 2400))
+            } catch is URLError {
+                if !Task.isCancelled { notice = Notice("从相册读取照片时连接中断，请先在「照片」中打开原图，下载完成后重新选择。") }
             } catch { if !Task.isCancelled { notice = Notice(error.localizedDescription) } }
             if !Task.isCancelled { self.selection = nil }
         }

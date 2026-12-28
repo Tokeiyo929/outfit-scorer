@@ -55,20 +55,47 @@ async function listItems(env, url) {
   return json({ items, has_more: rows.length > limit });
 }
 
+async function itemReceipt(env, row, hash) {
+  if (!row || row.create_hash !== hash) {
+    return json({ error: "该单品已保存过，请回衣橱刷新后编辑。" }, 409);
+  }
+  const photoUrl = await cosSignedUrl(env, row.photo_key);
+  return json({ ok: true, id: row.id, created_at: row.created_at, photo_key: row.photo_key, photo_url: photoUrl });
+}
+
 async function saveItem(env, body) {
+  const requestId = body?.request_id ?? null;
+  if (requestId !== null && (typeof requestId !== "string" ||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(requestId))) {
+    return json({ error: "单品保存编号无效" }, 400);
+  }
   const parsed = parsePhoto(body && body.photo);
   if (!parsed) return json({ error: "photo 数据URL缺失或格式不对" }, 400);
   if (parsed.error) return json({ error: parsed.error }, parsed.status || 413);
-  const key = await storePhoto(env, parsed);
   const sql = await database(env);
   const f = garmentFields(body && body.item);
-  const rows = await sql`
-    INSERT INTO garments (photo_key, category, name, color_name, color_hex, color_hsl, like_level, location, note)
+  const findSaved = async () => (await sql`SELECT id, created_at, photo_key, create_hash FROM garments
+    WHERE create_id = ${requestId}`)[0];
+  let hash = null;
+  if (requestId) {
+    const bytes = new TextEncoder().encode(JSON.stringify([f, body.photo]));
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    hash = btoa(String.fromCharCode(...new Uint8Array(digest)));
+    const saved = await findSaved();
+    if (saved) return itemReceipt(env, saved, hash);
+  }
+  const key = await storePhoto(env, parsed);
+  const [row] = await sql`
+    INSERT INTO garments (photo_key, category, name, color_name, color_hex, color_hsl, like_level, location, note, create_id, create_hash)
     VALUES (${key}, ${f.category}, ${f.name}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl},
-            ${f.like_level}, ${f.location}, ${f.note})
-    RETURNING id, created_at`;
-  const photoUrl = await cosSignedUrl(env, key);
-  return json({ ok: true, id: rows[0].id, created_at: rows[0].created_at, photo_key: key, photo_url: photoUrl });
+            ${f.like_level}, ${f.location}, ${f.note}, ${requestId}, ${hash})
+    ON CONFLICT (create_id) DO NOTHING
+    RETURNING id, created_at, photo_key, create_hash`;
+  if (row) return itemReceipt(env, row, hash);
+  // 两个域名并发收到同一份请求时，唯一索引只允许一次写入。
+  const winner = await findSaved();
+  if (winner?.photo_key !== key) await cosDeleteObject(env, key);
+  return itemReceipt(env, winner, hash);
 }
 
 /* 编辑单品：分类/名称/喜欢档/位置/评价/颜色，可选换照片（传了就传 COS 新key、删旧图） */
