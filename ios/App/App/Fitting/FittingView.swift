@@ -2,23 +2,18 @@ import SwiftUI
 
 struct FittingView: View {
     @Environment(Store.self) private var store
-    @State private var sheet: PickerSheet?
     @State private var pending: TryOnRequest?
     @State private var confirmingDefault = false
     @State private var notice: Notice?
 
-    private enum PickerSheet: String, Identifiable {
-        case person, idea, history
-        var id: String { rawValue }
-    }
-
     private var room: FittingRoom { store.fitting }
 
     var body: some View {
+        @Bindable var fitting = room
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if let result = room.result {
-                    FittingResultView(result: result, next: { sheet = .idea }, back: { room.compose() })
+                    FittingResultView(result: result, next: { room.picker = .idea }, back: { room.compose() })
                 } else {
                     composer
                 }
@@ -33,7 +28,7 @@ struct FittingView: View {
         .navigationBarTitleDisplayMode(room.result == nil ? .large : .inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { sheet = .history } label: {
+                Button { room.picker = .history } label: {
                     Label("试穿记录", systemImage: "clock.arrow.circlepath").labelStyle(.titleAndIcon)
                 }
             }
@@ -45,7 +40,7 @@ struct FittingView: View {
             await room.loadPhotos(version: store.version, force: true)
             await room.loadHistory()
         }
-        .sheet(item: $sheet) { target in
+        .sheet(item: $fitting.picker) { target in
             NavigationStack {
                 switch target {
                 case .person: PersonPicker(room: room)
@@ -71,9 +66,9 @@ struct FittingView: View {
             HStack(alignment: .top, spacing: 12) {
                 PhotoSlot(title: personTitle, icon: "person.crop.rectangle",
                           empty: "选全身照", loading: room.loadingPhotos && room.person == nil,
-                          person: room.person, url: room.person?.remoteURL) { sheet = .person }
+                          person: room.person, url: room.person?.remoteURL) { room.picker = .person }
                 PhotoSlot(title: "灵感穿搭", icon: "heart", empty: "选灵感图",
-                          url: room.idea?.photoUrl) { sheet = .idea }
+                          url: room.idea?.photoUrl) { room.picker = .idea }
             }.disabled(room.busy)
             if room.person?.isUpload == true {
                 HStack {
@@ -100,8 +95,8 @@ struct FittingView: View {
                 }
             } else {
                 Button {
-                    if room.idea == nil { sheet = .idea }
-                    else if room.person == nil { sheet = .person }
+                    if room.idea == nil { room.picker = .idea }
+                    else if room.person == nil { room.picker = .person }
                     else { pending = room.prepare() }
                 } label: {
                     Label(actionTitle, systemImage: room.person == nil || room.idea == nil ? "plus" : "sparkles")

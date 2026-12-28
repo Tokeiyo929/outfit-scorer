@@ -56,8 +56,13 @@ struct FittingResult {
 @MainActor @Observable
 final class FittingRoom {
     enum Operation { case generate, saveDefault }
+    enum PickerSheet: String, Identifiable {
+        case person, idea, history
+        var id: String { rawValue }
+    }
 
     let library: IdeaLibrary
+    var picker: PickerSheet?
     private let api: API
     private var overridePhoto: PersonPhoto?
     private var portraitTicket = 0

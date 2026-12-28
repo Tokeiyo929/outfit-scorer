@@ -35,7 +35,7 @@ struct IdeasView: View {
                 }
                 HStack(alignment: .top, spacing: 4) {
                     Text(idea.caption).font(.subheadline.weight(.medium))
-                        .lineLimit(2).padding(.top, 8)
+                        .lineLimit(2, reservesSpace: true).padding(.top, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Menu {
                         Button("拿去打分", systemImage: "camera") { perform(.score(idea)) }
