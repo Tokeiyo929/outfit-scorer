@@ -85,7 +85,7 @@ struct SuggestionsView: View {
                     }
                     Text(suggestion.reason).font(.callout).foregroundStyle(.secondary)
                     ForEach([suggestion.coat, suggestion.shoes].compactMap { $0 }) { extra in
-                        Button("搭配\(extra.category) · \(extra.title)") { dismiss(); store.history(extra.id) }
+                        Button("搭配 \(extra.title)") { dismiss(); store.history(extra.id) }
                     }
                     Button("就穿这套") {
                         store.draft.topID = suggestion.top.id

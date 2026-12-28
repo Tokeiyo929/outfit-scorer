@@ -16,10 +16,10 @@ final class FixtureProtocol: URLProtocol {
     static let blue = ["name":"牛仔蓝", "hex":"#5972A0", "hsl":"hsl(219,28,49%)"]
     static let white = ["name":"米白", "hex":"#F3EEE1", "hsl":"hsl(43,43,92%)"]
     static let garments: [[String: Any]] = [
-        ["id":"12", "category":"毛衣", "name":"燕麦色宽松高领毛衣", "color":white, "like_level":2, "wear_count":5,
-         "note":"适合叠穿", "location":"左边第二格", "created_at":date, "photo_url":photo + "/top"],
-        ["id":13, "category":"裤子", "name":"直筒牛仔裤", "color":blue, "like_level":1, "wear_count":2, "created_at":date, "photo_url":photo + "/bottom"],
-        ["id":14, "category":"外套", "name":"", "color":blue, "like_level":0, "wear_count":0, "created_at":date]
+        ["id":"12", "category":"毛衣", "brand":"恒源祥", "color":white, "like_level":2, "wear_count":5,
+         "note":"适合叠穿", "created_at":date, "photo_url":photo + "/top"],
+        ["id":13, "category":"裤子", "brand":"优衣库", "color":blue, "like_level":1, "wear_count":2, "created_at":date, "photo_url":photo + "/bottom"],
+        ["id":14, "category":"外套", "brand":"", "color":blue, "like_level":0, "wear_count":0, "created_at":date]
     ]
     static let record: [String: Any] = [
         "id":"1", "score":88, "top":white, "bottom":blue, "grade":"协调", "sub":"深浅过渡自然",
@@ -207,8 +207,8 @@ final class FixtureProtocol: URLProtocol {
         let items = try await api.wardrobe()
         let itemPhoto = try FixtureProtocol.image("/photo/top").garmentJPEG()
         let uploader = ItemUpload()
-        let added = try await uploader.save(api: api, fields: ["category":"毛衣"], jpeg: itemPhoto)
-        guard added.id.value == 12, added.category == "毛衣", uploader.stage.isEmpty else {
+        let added = try await uploader.save(api: api, fields: ["category":"毛衣", "brand":"恒源祥"], jpeg: itemPhoto)
+        guard added.id.value == 12, added.title == "恒源祥 · 米白毛衣", items.last?.title == "牛仔蓝外套", uploader.stage.isEmpty else {
             throw Problem("direct item upload and confirmation")
         }
         let page: RecordPage = try await api.get("records")

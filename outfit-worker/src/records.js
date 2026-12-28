@@ -12,7 +12,7 @@ async function loadGarmentsByOutfit(env, sql, rows, photos) {
   if (!rows.length) return map;
   const ids = rows.map(r => r.id);
   const ogRows = await sql`SELECT og.outfit_id, og.slot,
-      g.id AS gid, g.photo_key AS gphoto, g.category, g.name AS gname,
+      g.id AS gid, g.photo_key AS gphoto, g.category, g.brand,
       g.color_name, g.color_hex, g.color_hsl, g.like_level
     FROM outfit_garments og JOIN garments g ON g.id = og.garment_id
     WHERE og.outfit_id = ANY(${ids}::bigint[])
@@ -24,7 +24,7 @@ async function loadGarmentsByOutfit(env, sql, rows, photos) {
       id: g.gid,
       slot: g.slot || "",
       category: g.category || "",
-      name: g.gname || "",
+      brand: g.brand || "",
       color: { name: g.color_name, hex: g.color_hex, hsl: g.color_hsl },
       like_level: g.like_level,
     };
@@ -75,9 +75,9 @@ function linkQueries(sql, outfitId, list) {
     } else if (g.color) {
       const f = garmentFields(g);
       queries.push(sql`WITH created AS (
-        INSERT INTO garments (category, name, color_name, color_hex, color_hsl, like_level, location, note)
-        VALUES (${f.category}, ${f.name}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl},
-                ${f.like_level}, ${f.location}, ${f.note}) RETURNING id
+        INSERT INTO garments (category, brand, color_name, color_hex, color_hsl, like_level, note)
+        VALUES (${f.category}, ${f.brand}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl},
+                ${f.like_level}, ${f.note}) RETURNING id
       ) INSERT INTO outfit_garments (outfit_id, garment_id, slot)
         SELECT ${outfitId}, id, ${slot} FROM created`);
     }

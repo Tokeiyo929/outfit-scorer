@@ -44,14 +44,14 @@ struct Garment: Decodable, Identifiable {
     static let categories = ["打底", "毛衣", "外套", "裤子", "鞋子", "袜子", "内着", "配饰"]
     static let likes = ["偏喜欢", "很喜欢", "超喜欢"]
     let id: Key
-    let name, category: String
+    let brand, category: String
     let color: Swatch
     let likeLevel: Int
-    let slot, location, note, createdAt, lastWornAt: String?
+    let slot, note, createdAt, lastWornAt: String?
     let photoUrl: URL?
     let wearCount, badN: Int?
 
-    var title: String { name.isEmpty ? color.name + category : name }
+    var title: String { (brand.isEmpty ? "" : brand + " · ") + color.name + category }
     var position: String {
         if let slot, !slot.isEmpty { return slot }
         if category == "裤子" { return "bottom" }

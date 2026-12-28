@@ -104,6 +104,38 @@ test("严格路由、日期和图片输入", async () => {
   assert.equal(requests.length, 0);
 });
 
+test("从旧单品提取确定的品牌，保留原名及备注，重启后不重复追加", async () => {
+  await db.exec(`ALTER TABLE garments DROP COLUMN brand,
+    ADD COLUMN name VARCHAR(64) NOT NULL DEFAULT '',
+    ADD COLUMN location VARCHAR(64) NOT NULL DEFAULT '';
+    INSERT INTO garments(name, note) VALUES
+      ('迪卡侬短袖 M', '夏天穿'), ('无标外套', '尺寸 L'), ('', '保留'), ('浪莎棉袜', '浪莎棉袜');
+    UPDATE outfit_meta SET v = '3' WHERE k = 'schema'`);
+  for (const attempt of [1,2]) {
+    const { database } = await import("../src/database.js?restart=" + attempt);
+    await database(env);
+    const items = (await call("items")).items.reverse();
+    assert.deepEqual(items.map(i => [i.brand, i.note]), [
+      ["迪卡侬", "迪卡侬短袖 M\n夏天穿"], ["", "无标外套\n尺寸 L"], ["", "保留"], ["浪莎", "浪莎棉袜"],
+    ]);
+    assert.ok(items.every(i => !("name" in i) && !("location" in i)));
+  }
+});
+
+test("新增和编辑品牌后，穿搭历史、统计和常搭单品都用新品牌和分类", async () => {
+  const saved = await call("items", "POST", { photo, item: { brand: "品牌一", category: "毛衣" } });
+  await call("items/" + saved.id, "PUT", { brand: " 品牌二 ", category: "毛衣", color: { name: "蓝色" } });
+  await call("records", "POST", { photo, record: { garments: [
+    { id: saved.id, slot: "top" }, { brand: "", category: "裤子", color: { name: "黑色" }, slot: "bottom" },
+  ] } });
+  const parts = (await call("records")).records[0].garments;
+  assert.equal(parts.find(item => item.slot === "top").brand, "品牌二");
+  assert.equal(parts.find(item => item.slot === "bottom").brand, "");
+  const { wear } = await call("records?summary=wear&garment_id=" + saved.id);
+  assert.equal(wear.mates[0].name, "黑色裤子");
+  assert.ok((await call("stats")).top.some(r => r.name === "品牌二 · 蓝色毛衣"));
+});
+
 test("单品直传指定大小、校验值与路径，确认原图后才能入库，重复确认不会重复创建", async () => {
   const meta = { request_id: crypto.randomUUID(), size: 330873, md5: "1B2M2Y8AsgTpgAmY7PhCfg==" };
   const prepare = data => call("items/upload", "POST", data);
@@ -117,7 +149,7 @@ test("单品直传指定大小、校验值与路径，确认原图后才能入�
   assert.equal((await prepare(meta)).upload_url, t.upload_url);
   assert.notEqual((await prepare({ ...meta, size: 999 })).upload_url, t.upload_url);
   assert.equal(requests.length, 0);
-  const save = (status = 200) => call("items/complete", "POST", { ...meta, item: { name: "直传单品" } }, status);
+  const save = (status = 200) => call("items/complete", "POST", { ...meta, item: { brand: "  测试品牌  " } }, status);
   await save(422);
   uploaded = { path, size: meta.size, header: new Uint8Array([1,2,3]) };
   await save(422);
@@ -128,31 +160,31 @@ test("单品直传指定大小、校验值与路径，确认原图后才能入�
   uploaded.size++;
   const [a,b] = await Promise.all([save(),save()]);
   assert.equal(a.id, b.id);
-  assert.equal(a.item.name, "直传单品");
+  assert.equal(a.item.brand, "测试品牌");
   assert.equal(a.item.id, a.id);
   assert.equal(a.item.photo_url, a.photo_url);
   assert.equal(a.item.create_id, undefined);
   assert.equal("/" + a.photo_key, path);
   uploaded = null;
   assert.equal((await save()).id, a.id);
-  await call("items/complete", "POST", { ...meta, item: { name: "已修改" } }, 409);
+  await call("items/complete", "POST", { ...meta, item: { brand: "已修改" } }, 409);
   assert.equal((await call("items")).items.length, 1);
   assert.equal(storage.length, 0);
 });
 
 test("新增单品回执丢失时复用原记录，不覆盖字段或重复上传", async () => {
-  const request = { request_id: crypto.randomUUID(), photo, item: { name: "蓝色上衣", category: "毛衣" } };
+  const request = { request_id: crypto.randomUUID(), photo, item: { brand: "品牌一", category: "毛衣" } };
   const original = await call("items", "POST", request);
   const repeated = await call("items", "POST", request);
   assert.equal(repeated.id, original.id);
   assert.equal(repeated.photo_key, original.photo_key);
   assert.equal(repeated.created_at, original.created_at);
-  await call("items", "POST", { ...request, item: { name: "另一个名称" } }, 409);
+  await call("items", "POST", { ...request, item: { brand: "品牌二" } }, 409);
   await call("items", "POST", { ...request, photo: photo.replace("SkZJ", "AAAB") }, 409);
   assert.equal(storage.length, 1);
   const { items } = await call("items");
   assert.equal(items.length, 1);
-  assert.equal(items[0].name, request.item.name);
+  assert.equal(items[0].brand, request.item.brand);
   assert.equal(items[0].create_id, undefined);
   const other = await call("items", "POST", { ...request, request_id: crypto.randomUUID() });
   assert.notEqual(other.id, original.id);

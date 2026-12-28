@@ -10,7 +10,7 @@ struct WardrobeView: View {
     private var filtered: [Garment] {
         store.items.filter {
             (category == "全部" || $0.category == category) && (!idle || $0.idleDays >= 30) &&
-            (search.isEmpty || [$0.title, $0.color.name, $0.location ?? ""].joined().localizedStandardContains(search))
+            (search.isEmpty || $0.title.localizedStandardContains(search))
         }.sorted { a, b in
             if order == "闲置优先" { return a.idleSince < b.idleSince }
             if order == "常穿优先", a.wearCount != b.wearCount { return (a.wearCount ?? 0) > (b.wearCount ?? 0) }
@@ -42,11 +42,10 @@ struct WardrobeView: View {
                     HStack(spacing: 14) {
                         RemotePhoto(url: item.photoUrl).frame(width: 84, height: 100)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(item.title).font(.headline)
                             HStack {
                                 SwatchDot(color: item.color)
-                                Text("\(item.category) · \(item.color.name)")
-                            }.font(.subheadline)
+                                Text(item.title).font(.headline)
+                            }
                             Text("穿过 \(item.wearCount ?? 0) 次 · \(Garment.likes[min(2, max(0, item.likeLevel))])")
                                 .font(.footnote).foregroundStyle(.secondary)
                             if item.idleDays >= 30 { Text("\(item.idleDays) 天没穿").font(.caption).foregroundStyle(.orange) }
@@ -58,7 +57,7 @@ struct WardrobeView: View {
                 }
             }
         }
-        .searchable(text: $search, prompt: "名称、颜色或位置")
+        .searchable(text: $search, prompt: "品牌、颜色或分类")
         .navigationTitle("衣橱")
         .toolbar { Button("添加单品", systemImage: "plus") { store.addItem = true } }
         .refreshable { await store.loadItems() }
@@ -69,10 +68,9 @@ struct ItemEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
     let item: Garment?
-    @State private var name: String
+    @State private var brand: String
     @State private var category: String
     @State private var like: Int
-    @State private var location: String
     @State private var note: String
     @State private var color: Swatch?
     @State private var image: UIImage?
@@ -86,10 +84,9 @@ struct ItemEditor: View {
 
     init(item: Garment?) {
         self.item = item
-        _name = State(initialValue: item?.name ?? "")
+        _brand = State(initialValue: item?.brand ?? "")
         _category = State(initialValue: item?.category ?? "打底")
         _like = State(initialValue: item?.likeLevel ?? 0)
-        _location = State(initialValue: item?.location ?? "")
         _note = State(initialValue: item?.note ?? "")
         _color = State(initialValue: item?.color)
     }
@@ -118,14 +115,19 @@ struct ItemEditor: View {
                 }
             } footer: { Text("选图后可点照片重新取色。保存后上传到共享衣橱。") }
             Section {
-                TextField("单品名称", text: $name)
                 Picker("分类", selection: $category) {
                     ForEach(Garment.categories, id: \.self) { Text($0) }
+                }
+                LabeledContent("品牌") {
+                    TextField("选填", text: $brand)
+                        .multilineTextAlignment(.trailing).autocorrectionDisabled()
+                        .onChange(of: brand) { _, value in
+                            if value.count > 64 { brand = String(value.prefix(64)) }
+                        }
                 }
                 Picker("喜欢程度", selection: $like) {
                     ForEach(Garment.likes.indices, id: \.self) { Text(Garment.likes[$0]).tag($0) }
                 }.pickerStyle(.segmented)
-                TextField("收纳位置", text: $location)
                 TextField("备注", text: $note, axis: .vertical)
             }
             if let item {
@@ -182,7 +184,8 @@ struct ItemEditor: View {
         busy = true
         defer { busy = false }
         do {
-            var fields: [String: Any] = ["name": name, "category": category, "location": location, "note": note, "likeLevel": like]
+            var fields: [String: Any] = ["brand": brand.trimmingCharacters(in: .whitespacesAndNewlines),
+                                         "category": category, "note": note, "likeLevel": like]
             fields["color"] = color?.fields
             if let item {
                 if !delete { fields["photo"] = try image?.upload() }

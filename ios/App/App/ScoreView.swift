@@ -272,7 +272,7 @@ struct RatingForm: View {
         Picker(title, selection: value) {
             Text("未关联").tag(Key?.none)
             ForEach(store.items.filter { $0.position == position }) { item in
-                Text("\(item.title) · \(item.color.name)").tag(Optional(item.id))
+                Text(item.title).tag(Optional(item.id))
             }
         }
     }

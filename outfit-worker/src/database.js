@@ -74,6 +74,27 @@ async function addItemRequestIds(sql) {
   ]);
 }
 
+async function addGarmentBrand(sql) {
+  // 原名包含尺码、款式等信息。整段保留，品牌只匹配已核实的开头。
+  await sql.transaction([
+    sql`ALTER TABLE garments ADD COLUMN IF NOT EXISTS brand VARCHAR(64) NOT NULL DEFAULT ''`,
+    sql`DO $migration$
+    BEGIN
+      IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'garments'::regclass
+                 AND attname = 'name' AND NOT attisdropped) THEN
+        UPDATE garments SET
+          brand = COALESCE(NULLIF(brand, ''), substring(trim(name) from '^(浪莎|迪卡侬|罗蒙|奥康|恒源祥|七匹狼|西铁城|雅戈尔|依波)'), ''),
+          note = CASE WHEN note = name OR starts_with(note, name || chr(10)) THEN note
+                      ELSE concat_ws(chr(10), name, NULLIF(note, '')) END
+        WHERE trim(name) <> '';
+      END IF;
+    END $migration$`,
+    sql`ALTER TABLE garments DROP COLUMN IF EXISTS name, DROP COLUMN IF EXISTS location`,
+    sql`INSERT INTO outfit_meta (k, v) VALUES ('schema', '4')
+      ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v`,
+  ]);
+}
+
 let schemaPromise;
 function ensureSchema(sql) {
   if (!schemaPromise) {
@@ -82,9 +103,10 @@ function ensureSchema(sql) {
       const [schema] = await sql`SELECT to_regclass('outfit_meta') AS meta`;
       if (schema.meta) {
         const [version] = await sql`SELECT v FROM outfit_meta WHERE k = 'schema'`;
-        if (version?.v === "3") return;
+        if (version?.v === "4") return;
         if (version?.v === "1") await addTryonInspiration(sql);
-        if (version?.v === "1" || version?.v === "2") return addItemRequestIds(sql);
+        if (version?.v === "1" || version?.v === "2") await addItemRequestIds(sql);
+        if (["1", "2", "3"].includes(version?.v)) return addGarmentBrand(sql);
       }
       await renameLegacyTables(sql);
 
@@ -117,16 +139,14 @@ function ensureSchema(sql) {
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
         photo_key VARCHAR(300) NOT NULL DEFAULT '',
         category VARCHAR(16) NOT NULL DEFAULT '打底',
-        name VARCHAR(64) NOT NULL DEFAULT '',
+        brand VARCHAR(64) NOT NULL DEFAULT '',
         color_name VARCHAR(64) NOT NULL DEFAULT '',
         color_hex VARCHAR(8) NOT NULL DEFAULT '',
         color_hsl VARCHAR(64) NOT NULL DEFAULT '',
         like_level SMALLINT NOT NULL DEFAULT 0,
-        location VARCHAR(64) NOT NULL DEFAULT '',
         note TEXT NOT NULL DEFAULT ''
       )`;
       await sql`ALTER TABLE garments ADD COLUMN IF NOT EXISTS category VARCHAR(16) NOT NULL DEFAULT '打底'`;
-      await sql`ALTER TABLE garments ADD COLUMN IF NOT EXISTS name VARCHAR(64) NOT NULL DEFAULT ''`;
       await sql`CREATE INDEX IF NOT EXISTS garments_created_idx ON garments (created_at DESC)`;
       await sql`CREATE INDEX IF NOT EXISTS garments_category_idx ON garments (category)`;
 
@@ -171,6 +191,7 @@ function ensureSchema(sql) {
       }
       await addTryonInspiration(sql);
       await addItemRequestIds(sql);
+      await addGarmentBrand(sql);
     })().catch(error => { schemaPromise = null; throw error; });
   }
   return schemaPromise;

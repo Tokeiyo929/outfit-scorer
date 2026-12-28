@@ -2,7 +2,7 @@ import { database } from "./database.js";
 import { json, pagination } from "./http.js";
 import { cosSignedUrl, cosDeleteObject, parsePhoto, storePhoto, itemPhotoKey, itemUploadTicket, checkItemPhoto } from "./photos.js";
 
-/* ---------------- 服装表（单品库：自己衣服的照片：分类/识色/喜欢档/位置/评价） ---------------- */
+/* ---------------- 服装表（照片、分类、品牌、颜色、喜欢程度、备注） ---------------- */
 const clampLike = (v) => Math.max(0, Math.min(2, Math.round(Number(v) || 0)));
 const CATEGORIES = ["打底", "毛衣", "外套", "裤子", "鞋子", "袜子", "内着", "配饰"];
 
@@ -10,13 +10,12 @@ function garmentFields(it) {
   const c = (it && it.color) || {};
   return {
     category: CATEGORIES.includes(it && it.category) ? it.category : "打底",
-    name: String((it && it.name) || "").slice(0, 64),
+    brand: Array.from(String(it?.brand || "").trim()).slice(0, 64).join(""),
     color_name: String(c.name || ""),
     color_hex: String(c.hex || ""),
     color_hsl: String(c.hsl || ""),
     like_level: clampLike(it && it.likeLevel),
-    location: String((it && it.location) || "").slice(0, 64),
-    note: String((it && it.note) || "").slice(0, 200),
+    note: String((it && it.note) || "").slice(0, 512),
   };
 }
 
@@ -26,10 +25,9 @@ async function signItems(env, rows) {
       id: r.id,
       created_at: r.created_at,
       category: r.category || "",
-      name: r.name || "",
+      brand: r.brand || "",
       color: { name: r.color_name, hex: r.color_hex, hsl: r.color_hsl },
       like_level: r.like_level,
-      location: r.location || "",
       note: r.note || "",
       wear_count: Number(r.wear_count || 0),
       bad_n: Number(r.bad_n || 0),
@@ -110,9 +108,9 @@ async function createItem(env, body, requestId, uploaded, parsed) {
   }
   const key = uploaded?.key ?? await storePhoto(env, parsed);
   const [row] = await sql`
-    INSERT INTO garments (photo_key, category, name, color_name, color_hex, color_hsl, like_level, location, note, create_id, create_hash)
-    VALUES (${key}, ${f.category}, ${f.name}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl},
-            ${f.like_level}, ${f.location}, ${f.note}, ${requestId}, ${hash})
+    INSERT INTO garments (photo_key, category, brand, color_name, color_hex, color_hsl, like_level, note, create_id, create_hash)
+    VALUES (${key}, ${f.category}, ${f.brand}, ${f.color_name}, ${f.color_hex}, ${f.color_hsl},
+            ${f.like_level}, ${f.note}, ${requestId}, ${hash})
     ON CONFLICT (create_id) DO NOTHING
     RETURNING *`;
   if (row) return itemReceipt(env, row, hash);
@@ -122,7 +120,7 @@ async function createItem(env, body, requestId, uploaded, parsed) {
   return itemReceipt(env, winner, hash);
 }
 
-/* 编辑单品：分类/名称/喜欢档/位置/评价/颜色，可选换照片（传了就传 COS 新key、删旧图） */
+/* 编辑单品，可选更换照片。 */
 async function updateItem(env, id, body) {
   const it = body || {};
   const sql = await database(env);
@@ -137,12 +135,11 @@ async function updateItem(env, id, body) {
   await sql`
     UPDATE garments SET
       category = ${f.category},
-      name = ${f.name},
+      brand = ${f.brand},
       color_name = ${f.color_name},
       color_hex = ${f.color_hex},
       color_hsl = ${f.color_hsl},
       like_level = ${f.like_level},
-      location = ${f.location},
       note = ${f.note},
       photo_key = ${photoKey}
     WHERE id = ${id}`;

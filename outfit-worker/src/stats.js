@@ -1,6 +1,10 @@
 import { database } from "./database.js";
 import { json } from "./http.js";
 
+function garmentTitle(row) {
+  return (row.brand ? row.brand + " · " : "") + (row.color_name || "") + row.category;
+}
+
 /* ---------------- 统计仪表盘（连穿/月度/均分/单品榜） ---------------- */
 async function getStats(env) {
   const sql = await database(env);
@@ -51,14 +55,14 @@ async function getStats(env) {
     WHERE created_at >= date_trunc('year', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'
     ORDER BY score DESC, created_at ASC LIMIT 1`;
   // 年度最常穿 + 雷点王：都限定在本年穿搭范围内
-  const yearTopQuery = sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+  const yearTopQuery = sql`SELECT g.id, g.brand, g.category, g.color_name, g.color_hex,
     COUNT(*)::int AS wear_count, COALESCE(AVG(o.score), 0)::float AS avg_score
     FROM outfit_garments og
     JOIN garments g ON g.id = og.garment_id
     JOIN outfits o ON o.id = og.outfit_id
     WHERE o.created_at >= date_trunc('year', now() AT TIME ZONE 'Asia/Shanghai') AT TIME ZONE 'Asia/Shanghai'
     GROUP BY g.id ORDER BY wear_count DESC, avg_score DESC LIMIT 1`;
-  const yearBadQuery = sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+  const yearBadQuery = sql`SELECT g.id, g.brand, g.category, g.color_name, g.color_hex,
     COUNT(*)::int AS bad_n
     FROM outfits o
     JOIN outfit_garments og ON og.outfit_id = o.id
@@ -68,7 +72,7 @@ async function getStats(env) {
     GROUP BY g.id ORDER BY bad_n DESC LIMIT 1`;
 
   // 最常穿：穿着次数 + 该单品参与穿搭的平均分
-  const topQuery = sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+  const topQuery = sql`SELECT g.id, g.brand, g.category, g.color_name, g.color_hex,
     COUNT(og.outfit_id)::int AS wear_count, COALESCE(AVG(o.score), 0)::float AS avg_score
     FROM outfit_garments og
     JOIN garments g ON g.id = og.garment_id
@@ -78,7 +82,7 @@ async function getStats(env) {
     LIMIT 6`;
 
   // 冷落榜：穿得最少、加入最早优先
-  const idleQuery = sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+  const idleQuery = sql`SELECT g.id, g.brand, g.category, g.color_name, g.color_hex,
     COUNT(og.outfit_id)::int AS wear_count, g.created_at
     FROM garments g
     LEFT JOIN outfit_garments og ON og.garment_id = g.id
@@ -99,7 +103,7 @@ async function getStats(env) {
     LIMIT 5`;
 
   // 雷点单品：被标记雷位的上衣/裤子排行，定位具体踩雷件
-  const badRankQuery = sql`SELECT g.id, g.name, g.category, g.color_name, g.color_hex,
+  const badRankQuery = sql`SELECT g.id, g.brand, g.category, g.color_name, g.color_hex,
     COUNT(*)::int AS bad_n
     FROM outfits o
     JOIN outfit_garments og ON og.outfit_id = o.id
@@ -160,7 +164,7 @@ async function getStats(env) {
   const tr = trend[0] || {};
   const mapBrief = (r) => ({
     id: r.id,
-    name: r.name || r.color_name || "未命名",
+    name: garmentTitle(r),
     category: r.category || "",
     color_hex: r.color_hex || "#808080",
     wear_count: Number(r.wear_count || 0),
@@ -191,14 +195,14 @@ async function getStats(env) {
       best: yearBest[0] ? { score: Number(yearBest[0].score), date: yearBest[0].d, comment: yearBest[0].comment || "" } : null,
       top_garment: yearTop[0] ? {
         id: yearTop[0].id,
-        name: yearTop[0].name || yearTop[0].color_name || "未命名",
+        name: garmentTitle(yearTop[0]),
         category: yearTop[0].category || "",
         color_hex: yearTop[0].color_hex || "#808080",
         wear_count: Number(yearTop[0].wear_count || 0),
       } : null,
       bad_king: yearBad[0] ? {
         id: yearBad[0].id,
-        name: yearBad[0].name || yearBad[0].color_name || "未命名",
+        name: garmentTitle(yearBad[0]),
         category: yearBad[0].category || "",
         color_hex: yearBad[0].color_hex || "#808080",
         bad_n: Number(yearBad[0].bad_n || 0),
@@ -208,7 +212,7 @@ async function getStats(env) {
     idle: idle.map(mapBrief),
     bad: badRank.map(r => ({
       id: r.id,
-      name: r.name || r.color_name || "未命名",
+      name: garmentTitle(r),
       category: r.category || "",
       color_hex: r.color_hex || "#808080",
       bad_n: Number(r.bad_n || 0),
@@ -231,7 +235,7 @@ async function garmentStats(sql, garmentId) {
       (now() AT TIME ZONE 'Asia/Shanghai')::date -
         (MAX(created_at) AT TIME ZONE 'Asia/Shanghai')::date AS days
     FROM worn`,
-    sql`SELECT g.id, COALESCE(NULLIF(g.name, ''), NULLIF(g.color_name, ''), '未命名') AS name,
+    sql`SELECT g.id, g.brand, g.category, g.color_name,
         COALESCE(NULLIF(g.color_hex, ''), '#d8d5cd') AS hex, COUNT(*)::int AS n
       FROM outfit_garments og JOIN outfit_garments mate ON mate.outfit_id = og.outfit_id
       JOIN garments g ON g.id = mate.garment_id
@@ -241,7 +245,7 @@ async function garmentStats(sql, garmentId) {
   return json({ wear: summary.n ? {
     n: summary.n, avg: summary.avg,
     last: summary.days > 0 ? summary.days + " 天前" : "今天",
-    best: { score: summary.score, date: summary.date }, mates,
+    best: { score: summary.score, date: summary.date }, mates: mates.map(r => ({ id: r.id, name: garmentTitle(r), hex: r.hex, n: r.n })),
   } : null });
 }
 
