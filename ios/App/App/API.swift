@@ -52,7 +52,7 @@ struct API {
             return try await Self.decode(data(URLRequest(url: url, timeoutInterval: timeout)))
         }
 
-        guard path == "records" || path == "tryons/person" else { return try await read(Self.base, timeout: 30) }
+        guard ["records", "tryons/person", "tryons", "inspirations"].contains(path) else { return try await read(Self.base, timeout: 30) }
         do {
             return try await read(Self.base, timeout: 20)
         } catch let error as URLError {
@@ -72,6 +72,7 @@ struct API {
         let ok: Bool
         let id: Key?
         let photoUrl: URL?
+        let createdAt: String?
     }
 
     @discardableResult

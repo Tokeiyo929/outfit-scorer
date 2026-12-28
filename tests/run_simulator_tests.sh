@@ -19,7 +19,7 @@ for mode in autoTest autoSmoke; do
     if [[ -d "$dir" ]]; then mv "$dir" "$container/tmp/previous-$mode-$$"; fi
     xcrun simctl launch --terminate-running-process "$udid" "$bundle" "-$mode" -AppleLanguages '(zh-Hans)' -AppleLocale zh_CN
     if [[ "$mode" == autoSmoke ]]; then
-        for name in home suggestions crop analysis wardrobe garment add-item ideas add-idea preview history edit stats fitting; do
+        for name in ideas home suggestions crop analysis wardrobe garment add-item add-idea preview history edit stats fitting result; do
             wait_for "now-$name"
             xcrun simctl io "$udid" screenshot "screenshots/$name.png"
             touch "$dir/ack-$name"

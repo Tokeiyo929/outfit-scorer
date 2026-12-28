@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Parse Swift sources including Debug tests
-        run: swiftc -frontend -parse -DDEBUG ios/App/App/*.swift
+        run: find ios/App/App -name '*.swift' -print0 | xargs -0 swiftc -frontend -parse -DDEBUG
       - name: Compile core tests
         timeout-minutes: 3
         run: swiftc ios/App/App/{API,Models,Palette}.swift tests/CoreTests.swift -o /tmp/outfit-tests

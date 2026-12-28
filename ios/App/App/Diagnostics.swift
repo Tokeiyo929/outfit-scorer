@@ -52,14 +52,25 @@ final class FixtureProtocol: URLProtocol {
                 color.setFill()
                 path.fill()
             }
-            let pants = UIColor(red: 0.24, green: 0.36, blue: 0.59, alpha: 1)
+            var pants = UIColor(red: 0.24, green: 0.36, blue: 0.59, alpha: 1)
+            var shirt = UIColor.white
+            switch (path as NSString).lastPathComponent {
+            case "idea7", "result": shirt = .systemIndigo; pants = .white
+            case "idea8", "2": shirt = .systemBrown; pants = .darkGray
+            case "idea9", "3": shirt = .systemTeal
+            case "idea10", "4": shirt = .systemPink; pants = .black
+            case "idea11", "5": shirt = .systemYellow; pants = .darkGray
+            case "idea12", "6": shirt = .black; pants = .white
+            default: break
+            }
+            if path.hasSuffix("result") { ctx.cgContext.translateBy(x: 0, y: 14) }
             if !path.hasSuffix("top") {
                 if path.hasSuffix("bottom") { ctx.cgContext.translateBy(x: 0, y: -95) }
                 shape([(95,190),(225,190),(231,390),(171,390),(160,263),(149,390),(89,390)], pants)
             }
             if !path.hasSuffix("bottom") {
                 if path.hasSuffix("top") { ctx.cgContext.translateBy(x: 0, y: 88) }
-                shape([(20,100),(125,32),(160,55),(195,32),(300,100),(267,158),(230,135),(230,216),(90,216),(90,135),(53,158)], .white)
+                shape([(20,100),(125,32),(160,55),(195,32),(300,100),(267,158),(230,135),(230,216),(90,216),(90,135),(53,158)], shirt)
             }
         }
     }
@@ -92,15 +103,28 @@ final class FixtureProtocol: URLProtocol {
             json = ["records":[Self.record], "has_more":false]
         case ("GET", "/api/stats"): json = Self.report
         case ("GET", "/api/inspirations"):
-            json = ["has_more":false, "inspirations":[["id":"7","note":"通勤搭配","photo_url":Self.photo,"created_at":Self.date],
-                                                        ["id":"8","note":"周末 · 高腰直筒裤与浅色针织","photo_url":Self.photo+"/bottom","created_at":Self.date]]]
+            let notes = ["通勤搭配", "周末 · 高腰直筒裤与浅色针织", "湖蓝配牛仔", "粉色短袖", "暖黄色上衣", "黑白配"]
+            let ideas = notes.enumerated().map { i, note in
+                ["id":String(i+7), "note":note, "photo_url":Self.photo+"/idea\(i+7)", "created_at":Self.date]
+            }
+            json = ["has_more":false, "inspirations":ideas]
         case ("GET", "/api/tryons/person"):
             let photos = (1...6).map { index in
                 ["id":String(index), "created_at":"2026-12-\(21 - index)T06:00:00Z",
                  "photo_url":Self.photo + "/\(index)"]
             }
             json = ["photo_url":NSNull(), "records":photos, "has_more":false]
-        case ("GET", "/api/tryons"): json = ["items":[["id":"91","status":"done","error":"","title":"通勤搭配","photo_url":Self.photo,"created_at":Self.date]]]
+        case ("GET", "/api/tryons"):
+            json = ["items":[
+                ["id":"91","status":"done","error":"","title":"周末","photo_url":Self.photo+"/2","created_at":Self.date],
+                ["id":"90","status":"done","error":"","title":"牛仔","photo_url":Self.photo+"/3","created_at":Self.date],
+                ["id":"89","status":"done","error":"","title":"短袖","photo_url":Self.photo+"/4","created_at":Self.date],
+                ["id":"88","status":"failed","error":"请选择清晰的单人照","title":"通勤","created_at":Self.date]
+            ]]
+        case ("POST", "/api/tryons"):
+            json = ["ok":true, "id":"92", "photo_url":Self.photo+"/result"]
+        case ("PUT", "/api/tryons/person"):
+            json = ["ok":true, "photo_url":Self.photo+"/default"]
         case ("POST", "/api/records"): json = ["ok":true, "id":"40"]
         case ("GET", _) where url.host == "fixture.cos.test.myqcloud.com":
             guard query?.contains(URLQueryItem(name: "q-signature", value: "first")) == true else {
@@ -164,6 +188,7 @@ final class FixtureProtocol: URLProtocol {
         guard portraits.suggested?.id == record.id, portraits.records.count == 6 else {
             throw Problem("history portrait")
         }
+        try await testFitting(api)
         var draft = Draft(record)
         draft.setImage(FixtureProtocol.image("/photo"))
         guard draft.top?.name == "白色", draft.bottom?.rgb.b ?? 0 > 100,
@@ -175,6 +200,41 @@ final class FixtureProtocol: URLProtocol {
             let _: Summary = try await api.get("unknown")
             throw Problem("unexpected network fallback")
         } catch is URLError {}
+    }
+
+    private static func testFitting(_ api: API) async throws {
+        let library = IdeaLibrary(api: api)
+        let room = FittingRoom(api: api, library: library)
+        await library.load()
+        await room.loadPhotos(version: 0)
+        guard library.items.count == 6, room.prepare() == nil,
+              let photos = room.portraits?.records, photos.count == 6 else { throw Problem("empty selection") }
+        room.choose(library.items[0])
+        guard let pair = room.prepare() else { throw Problem("prepare") }
+        let fields = try pair.payload()
+        guard fields["person_record_id"] as? String == "1", fields["person_photo_path"] as? String == "/photo/1",
+              fields["inspiration_id"] as? String == "7", fields["inspiration_photo_path"] as? String == "/photo/idea7",
+              fields.count == 4 else { throw Problem("history and inspiration payload") }
+        room.choose(.history(photos[1]))
+        await room.generate(pair)
+        guard room.failure != nil, room.result == nil else { throw Problem("stale confirmation") }
+        room.choose(nil)
+        await room.generate(pair)
+        guard room.result?.request?.id == pair.id, room.history.count == 4,
+              room.result?.url.path == "/photo/result", !room.busy else { throw Problem("generate") }
+        room.open(room.history[0])
+        guard room.result?.request == nil else { throw Problem("unrelated comparison") }
+        room.choose(library.items[1])
+        guard room.person?.matches(pair.person) == true, room.result == nil else { throw Problem("change outfit") }
+        room.choose(library.items[0])
+        await room.generate(pair)
+        guard room.result == nil else { throw Problem("repeated confirmation") }
+        room.choose(.upload(FixtureProtocol.image("/photo")))
+        try await room.saveDefault()
+        let saved = try room.prepare()?.payload()
+        guard saved?["default_photo_path"] as? String == "/photo/default", saved?.count == 3 else {
+            throw Problem("saved photo")
+        }
     }
 
     private static func wait(_ name: String, until ready: () -> Bool) async throws {
@@ -199,6 +259,8 @@ final class FixtureProtocol: URLProtocol {
                 UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive }
         }
         try await Task.sleep(for: .seconds(4))
+        try await shot("ideas") { !s.ideas.items.isEmpty }
+        s.tab = .score
         try await shot("home") { s.summary != nil && s.items.count == 3 }
         s.showingSuggestions = true
         try await shot("suggestions")
@@ -221,24 +283,24 @@ final class FixtureProtocol: URLProtocol {
         try await shot("add-item")
         s.addItem = false
         s.tab = .ideas
-        try await shot("ideas") { !s.ideas.isEmpty }
+        try await Task.sleep(for: .seconds(1))
         s.addIdea = true
         try await shot("add-idea")
         s.addIdea = false
         try await Task.sleep(for: .seconds(1))
-        s.viewing = PhotoLink(id: s.ideas[0].photoUrl!)
+        s.viewing = PhotoLink(id: s.ideas.items[0].photoUrl!)
         try await shot("preview")
         s.viewing = nil
         s.tab = .history
         try await shot("history") { !s.records.isEmpty }
-        let ideasLoaded = s.ideasPage?.loadedAt
+        let ideasLoaded = s.ideas.page?.loadedAt
         let historyLoaded = s.historyPage?.loadedAt
         s.tab = .ideas
         try await Task.sleep(for: .milliseconds(700))
         s.tab = .history
         try await Task.sleep(for: .milliseconds(700))
         guard ideasLoaded != nil, historyLoaded != nil,
-              s.ideasPage?.loadedAt == ideasLoaded, s.historyPage?.loadedAt == historyLoaded else {
+              s.ideas.page?.loadedAt == ideasLoaded, s.historyPage?.loadedAt == historyLoaded else {
             throw Problem("list reloaded on tab switch")
         }
         s.editingRecord = s.records.first
@@ -248,9 +310,11 @@ final class FixtureProtocol: URLProtocol {
         s.showingStats = true
         try await shot("stats") { s.stats != nil }
         s.showingStats = false
-        s.fittingIdea = s.ideas.first
-        s.tab = .fitting
-        try await shot("fitting") { !s.fittings.isEmpty }
+        s.tryOn(s.ideas.items[0])
+        try await shot("fitting") { !s.fitting.history.isEmpty && s.fitting.person != nil }
+        guard let request = s.fitting.prepare() else { throw Problem("missing input") }
+        await s.fitting.generate(request)
+        try await shot("result") { s.fitting.result != nil }
     }
 }
 #endif

@@ -78,11 +78,18 @@ struct RemotePhoto: View {
 
 struct PhotoViewer: View {
     let url: URL
+    var body: some View {
+        ZoomablePhoto { RemotePhoto(url: url, fit: true) }
+    }
+}
+
+struct ZoomablePhoto<Content: View>: View {
+    @ViewBuilder let content: () -> Content
     @State private var zoom = 1.0
     var body: some View {
         GeometryReader { proxy in
             ScrollView([.horizontal, .vertical]) {
-                RemotePhoto(url: url, fit: true)
+                content()
                     .frame(width: proxy.size.width * zoom, height: proxy.size.height * zoom)
             }
         }

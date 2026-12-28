@@ -1,0 +1,207 @@
+import SwiftUI
+
+struct FittingView: View {
+    @Environment(Store.self) private var store
+    @State private var sheet: PickerSheet?
+    @State private var pending: TryOnRequest?
+    @State private var confirmingDefault = false
+    @State private var notice: Notice?
+
+    private enum PickerSheet: String, Identifiable {
+        case person, idea, history
+        var id: String { rawValue }
+    }
+
+    private var room: FittingRoom { store.fitting }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                if let result = room.result {
+                    FittingResultView(result: result, next: { sheet = .idea }, back: { room.compose() })
+                } else {
+                    composer
+                }
+                recentSection
+            }
+            .frame(maxWidth: 690)
+            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
+            .frame(maxWidth: .infinity)
+        }
+        .id(room.result?.url)
+        .navigationTitle(room.result == nil ? "试衣" : "试穿效果")
+        .navigationBarTitleDisplayMode(room.result == nil ? .large : .inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { sheet = .history } label: {
+                    Label("试穿记录", systemImage: "clock.arrow.circlepath").labelStyle(.titleAndIcon)
+                }
+            }
+        }
+        .task(id: store.version) { await room.loadPhotos(version: store.version) }
+        .task { await room.loadHistory() }
+        .refreshable {
+            guard !room.busy else { return }
+            await room.loadPhotos(version: store.version, force: true)
+            await room.loadHistory()
+        }
+        .sheet(item: $sheet) { target in
+            NavigationStack {
+                switch target {
+                case .person: PersonPicker(room: room)
+                case .idea: InspirationPicker(room: room)
+                case .history: FittingHistory(room: room)
+                }
+            }
+        }
+        .confirmationDialog("生成一次试穿效果？",
+            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+            titleVisibility: .visible, presenting: pending) { input in
+                Button("确认生成 · 消耗 1 次额度") { Task { await room.generate(input) } }
+                Button("取消", role: .cancel) {}
+            } message: { input in
+                Text("请确认左边是你本人。两张照片会发送给阿里云 Aidge，结果将保存在共享试穿记录中。"
+                     + (input.person.isUpload ? "新照片也会设为共享默认身材照。" : ""))
+            }
+        .notice($notice)
+    }
+
+    private var composer: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .top, spacing: 12) {
+                PhotoSlot(title: personTitle, icon: "person.crop.rectangle",
+                          empty: "选全身照", loading: room.loadingPhotos && room.person == nil,
+                          person: room.person, url: room.person?.remoteURL) { sheet = .person }
+                PhotoSlot(title: "灵感穿搭", icon: "heart", empty: "选灵感图",
+                          url: room.idea?.photoUrl) { sheet = .idea }
+            }.disabled(room.busy)
+            if room.person?.isUpload == true {
+                HStack {
+                    Button("设为默认身材照") { confirmingDefault = true }
+                        .confirmationDialog("设为共享默认照？其他使用者也能看到并使用这张照片。",
+                                            isPresented: $confirmingDefault, titleVisibility: .visible) {
+                            Button("上传并设为默认照") { Task { await saveDefault() } }
+                        }
+                    Spacer()
+                    Button("取消更换") { room.choose(nil) }
+                }.font(.subheadline).disabled(room.busy)
+            }
+            if let error = room.portraitError {
+                LoadError(message: error) { await room.loadPhotos(version: store.version, force: true) }
+            }
+            if let error = room.failure {
+                Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary)
+            }
+            if room.busy {
+                VStack(spacing: 12) {
+                    ProgressView().progressViewStyle(.linear)
+                    Text(room.operation == .generate ? "正在生成，切换页面也会继续" : "正在保存身材照…")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                Button {
+                    if room.idea == nil { sheet = .idea }
+                    else if room.person == nil { sheet = .person }
+                    else { pending = room.prepare() }
+                } label: {
+                    Label(actionTitle, systemImage: room.person == nil || room.idea == nil ? "plus" : "sparkles")
+                        .frame(maxWidth: .infinity).font(.headline).padding(.vertical, 3)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                Text(room.person?.isUpload == true
+                     ? "生成时，新照片会成为共享默认身材照。"
+                     : "正面站立、从头到脚入镜，试穿比例更自然。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private var personTitle: String {
+        switch room.person {
+        case .saved: return "共享默认照"
+        case .history: return "历史穿搭照"
+        case .upload, nil: return "我的照片"
+        }
+    }
+
+    private var actionTitle: String {
+        if room.idea == nil { return "选择想试的穿搭" }
+        if room.person == nil { return "选择我的照片" }
+        return "生成试穿效果"
+    }
+
+    @ViewBuilder private var recentSection: some View {
+        let successes = room.history.filter { $0.status == "done" && $0.photoUrl != nil }
+        if let error = room.historyError {
+            LoadError(message: error) { await room.loadHistory() }
+        }
+        if !successes.isEmpty {
+            Divider()
+            VStack(spacing: 14) {
+                HStack {
+                    Text("最近试穿").font(.title3.bold())
+                    Spacer()
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                    ForEach(successes.prefix(6)) { row in
+                        Button { room.open(row) } label: {
+                            RemotePhoto(url: row.photoUrl).aspectRatio(0.75, contentMode: .fit)
+                        }.buttonStyle(.plain).accessibilityLabel(row.title).disabled(room.busy)
+                    }
+                }
+            }
+        }
+    }
+
+    private func saveDefault() async {
+        do {
+            try await room.saveDefault()
+            notice = Notice("已设为默认身材照")
+        } catch { notice = Notice(error.localizedDescription) }
+    }
+}
+
+private struct PhotoSlot: View {
+    let title: String
+    let icon: String
+    let empty: String
+    var loading = false
+    var person: PersonPhoto?
+    let url: URL?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label(title, systemImage: icon).font(.headline)
+                RoundedRectangle(cornerRadius: 18).fill(Color(uiColor: .secondarySystemBackground))
+                    .aspectRatio(0.70, contentMode: .fit)
+                    .overlay {
+                        if case .upload(let image) = person {
+                            Image(uiImage: image).resizable().scaledToFit()
+                        } else if let url {
+                            RemotePhoto(url: url, fit: true)
+                        } else if loading {
+                            ProgressView()
+                        } else {
+                            RoundedRectangle(cornerRadius: 18)
+                                .strokeBorder(.indigo.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, dash: [5, 5]))
+                            VStack(spacing: 10) {
+                                Image(systemName: "plus.circle.fill").font(.largeTitle)
+                                Text(empty).font(.subheadline.weight(.medium))
+                            }.foregroundStyle(.indigo)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay(alignment: .bottomTrailing) {
+                        if url != nil || person?.isUpload == true {
+                            Label("更换", systemImage: "arrow.triangle.2.circlepath")
+                                .font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(.regularMaterial, in: Capsule()).padding(8)
+                        }
+                    }
+            }
+        }.buttonStyle(.plain)
+    }
+}

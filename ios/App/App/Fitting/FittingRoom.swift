@@ -1,0 +1,219 @@
+import UIKit
+import Observation
+
+enum PersonPhoto {
+    case saved(URL)
+    case history(HistoryPhoto)
+    case upload(UIImage)
+
+    var remoteURL: URL? {
+        switch self {
+        case .saved(let url): return url
+        case .history(let photo): return photo.photoUrl
+        case .upload: return nil
+        }
+    }
+
+    var isUpload: Bool {
+        if case .upload = self { return true }
+        return false
+    }
+
+    func matches(_ other: PersonPhoto) -> Bool {
+        switch (self, other) {
+        case (.upload(let a), .upload(let b)): return a === b
+        case (.saved(let a), .saved(let b)): return API.photoKey(a) == API.photoKey(b)
+        case (.history(let a), .history(let b)): return a.id == b.id && a.photoUrl.path == b.photoUrl.path
+        default: return false
+        }
+    }
+}
+
+/// 确认弹窗与实际请求使用同一组照片，签名刷新不影响对象路径。
+struct TryOnRequest: Identifiable {
+    let id = UUID()
+    let person: PersonPhoto
+    let idea: Idea
+
+    func payload() throws -> [String: Any] {
+        guard let url = idea.photoUrl else { throw Problem("请重新选择灵感图") }
+        var data: [String: Any] = ["inspiration_id": idea.id.description, "inspiration_photo_path": url.path]
+        switch person {
+        case .history(let photo):
+            for (key, value) in photo.tryonFields { data[key] = value }
+        case .saved(let url): data["default_photo_path"] = url.path
+        case .upload(let image): data["person_photo"] = try image.upload()
+        }
+        return data
+    }
+}
+
+struct FittingResult {
+    let url: URL
+    let request: TryOnRequest?
+}
+
+@MainActor @Observable
+final class FittingRoom {
+    enum Operation { case generate, saveDefault }
+
+    let library: IdeaLibrary
+    private let api: API
+    private var overridePhoto: PersonPhoto?
+    private var portraitTicket = 0
+    private var historyTicket = 0
+    private var portraitOffset = 0
+    private var portraitVersion: Int?
+    private var portraitsLoaded: Date?
+    private var submittedID: UUID?
+    private var lastGeneration: FittingResult?
+    private(set) var portraits: Portrait?
+    private(set) var loadingPhotos = false
+    private(set) var portraitError: String?
+    private(set) var history = [Fitting]()
+    private(set) var historyError: String?
+    private(set) var loadingHistory = false
+    private(set) var operation: Operation?
+    private(set) var result: FittingResult?
+    private(set) var failure: String?
+    var busy: Bool { operation != nil }
+    var idea: Idea? { library.choice }
+    var person: PersonPhoto? {
+        if let overridePhoto { return overridePhoto }
+        if let saved = portraits?.photoUrl { return .saved(saved) }
+        return portraits?.suggested.map(PersonPhoto.history)
+    }
+
+    init(api: API, library: IdeaLibrary) {
+        self.api = api
+        self.library = library
+    }
+
+    func choose(_ idea: Idea) {
+        guard !busy, idea.photoUrl != nil else { return }
+        library.choose(idea)
+        compose()
+    }
+
+    func choose(_ photo: PersonPhoto?) {
+        guard !busy else { return }
+        overridePhoto = photo
+        compose()
+    }
+
+    func compose() {
+        result = nil
+        failure = nil
+    }
+
+    func open(_ row: Fitting) {
+        guard !busy, let url = row.photoUrl else { return }
+        let matchesLast = lastGeneration.map { API.photoKey($0.url) == API.photoKey(url) } ?? false
+        result = FittingResult(url: url, request: matchesLast ? lastGeneration?.request : nil)
+        failure = nil
+    }
+
+    func invalidatePhoto(_ id: Key) {
+        if case .history(let selected) = overridePhoto, selected.id == id { overridePhoto = nil }
+        portraits?.records.removeAll { $0.id == id }
+        portraitsLoaded = nil
+        portraitTicket += 1
+        loadingPhotos = false
+    }
+
+    func loadPhotos(version: Int, append: Bool = false, force: Bool = false) async {
+        if append {
+            guard !loadingPhotos, portraits?.hasMore == true else { return }
+        } else if !force, let date = portraitsLoaded, portraitVersion == version,
+                  portraitError == nil, Date().timeIntervalSince(date) < 300 {
+            return
+        }
+        portraitTicket += 1
+        let ticket = portraitTicket
+        loadingPhotos = true
+        defer { if ticket == portraitTicket { loadingPhotos = false } }
+        do {
+            let params = append ? ["offset": String(portraitOffset)] : [:]
+            var page: Portrait = try await api.get("tryons/person", params)
+            guard ticket == portraitTicket, !Task.isCancelled else { return }
+            let count = page.records.count
+            if append, let current = portraits {
+                let ids = Set(current.records.map(\.id))
+                page.records = current.records + page.records.filter { !ids.contains($0.id) }
+            }
+            if count == 0 { page.hasMore = false }
+            portraitOffset = (append ? portraitOffset : 0) + count
+            portraits = page
+            if case .history(let selected) = overridePhoto {
+                if let fresh = page.records.first(where: { $0.id == selected.id }) {
+                    overridePhoto = .history(fresh)
+                } else if !page.hasMore { overridePhoto = nil }
+            }
+            portraitVersion = version
+            portraitsLoaded = Date()
+            portraitError = nil
+        } catch {
+            if ticket == portraitTicket && !Task.isCancelled { portraitError = error.localizedDescription }
+        }
+    }
+
+    func loadHistory() async {
+        historyTicket += 1
+        let ticket = historyTicket
+        loadingHistory = true
+        defer { if ticket == historyTicket { loadingHistory = false } }
+        do {
+            let page: FittingPage = try await api.get("tryons", ["limit": "50"])
+            guard ticket == historyTicket, !Task.isCancelled else { return }
+            history = page.items
+            historyError = nil
+        } catch {
+            if ticket == historyTicket && !Task.isCancelled { historyError = error.localizedDescription }
+        }
+    }
+
+    func prepare() -> TryOnRequest? {
+        guard !busy, let idea, idea.photoUrl != nil, let person else { return nil }
+        return TryOnRequest(person: person, idea: idea)
+    }
+
+    func generate(_ request: TryOnRequest) async {
+        guard !busy, request.id != submittedID else { return }
+        guard request.idea.id == idea?.id, request.idea.photoUrl?.path == idea?.photoUrl?.path,
+              person?.matches(request.person) == true else {
+            failure = "选中的照片已变化，请重新确认。"
+            return
+        }
+        submittedID = request.id
+        operation = .generate
+        failure = nil
+        do {
+            let receipt = try await api.write("tryons", "POST", request.payload())
+            guard let url = receipt.photoUrl else { throw Problem("未收到图片，请刷新试穿记录") }
+            result = FittingResult(url: url, request: request)
+            lastGeneration = result
+            if request.person.isUpload {
+                portraitsLoaded = nil
+                await loadPhotos(version: portraitVersion ?? 0, force: true)
+                if portraitError == nil && portraits?.photoUrl != nil { overridePhoto = nil }
+            }
+        } catch {
+            failure = error is URLError ? "连接中断，生成可能仍在进行。请先查看试穿记录，避免重复消耗额度。" : error.localizedDescription
+        }
+        operation = nil
+        await loadHistory()
+    }
+
+    func saveDefault() async throws {
+        guard !busy, case .upload(let image) = overridePhoto else { return }
+        operation = .saveDefault
+        defer { operation = nil }
+        let receipt = try await api.write("tryons/person", "PUT", ["photo": try image.upload()])
+        guard let url = receipt.photoUrl else { throw Problem("未收到身材照，请下拉刷新") }
+        portraitTicket += 1
+        loadingPhotos = false
+        portraits = Portrait(photoUrl: url, records: portraits?.records ?? [], hasMore: portraits?.hasMore ?? false)
+        overridePhoto = nil
+        portraitError = nil
+    }
+}

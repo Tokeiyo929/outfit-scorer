@@ -21,14 +21,14 @@ enum Screen: Int, CaseIterable {
 final class Store {
     let api: API
     let weather = WeatherModel()
-    var tab = Screen.score
+    var tab = Screen.ideas
     var items = [Garment]()
     var itemError: String?
     var version = 0
     var draft = Draft()
     var source: UIImage?
-    var fittingIdea: Idea?
-    var fittingSource = FittingSource.automatic
+    let ideas: IdeaLibrary
+    let fitting: FittingRoom
     var filter = HistoryFilter()
     var editor: Garment?
     var editingRecord: Outfit?
@@ -40,25 +40,27 @@ final class Store {
     var cropping = false
     var records = [Outfit]()
     var historyPage: ListPageState?
-    var ideas = [Idea]()
-    var ideasPage: ListPageState?
-    var ideasVersion = 0
-    var ideasError: String?
-    var ideasLoading = false
-    private var ideasGeneration = 0
     var stats: Stats?
-    var fittings = [Fitting]()
     var summary: Summary?
     private var generation = 0
 
     init() {
         #if DEBUG
-        if Diagnostics.enabled {
-            api = API(session: FixtureProtocol.session())
-            return
-        }
+        let session: URLSession = Diagnostics.enabled ? FixtureProtocol.session() : .shared
+        #else
+        let session = URLSession.shared
         #endif
-        api = API(session: .shared)
+        let client = API(session: session)
+        let library = IdeaLibrary(api: client)
+        api = client
+        ideas = library
+        fitting = FittingRoom(api: client, library: library)
+    }
+
+    func tryOn(_ idea: Idea) {
+        guard !fitting.busy, idea.photoUrl != nil else { return }
+        fitting.choose(idea)
+        tab = .fitting
     }
 
     func loadItems() async {
@@ -78,31 +80,6 @@ final class Store {
         filter = HistoryFilter(garment: id)
         tab = .history
     }
-
-    func loadIdeas(append: Bool = false, force: Bool = false) async {
-        if !append && !force && ideasError == nil && ideasPage?.isFresh(version: ideasVersion, query: [:]) == true { return }
-        if append && (ideasLoading || ideasPage?.hasMore != true) { return }
-        ideasGeneration += 1
-        let ticket = ideasGeneration
-        let version = ideasVersion
-        let offset = append ? ideas.count : 0
-        ideasLoading = true
-        defer { if ticket == ideasGeneration { ideasLoading = false } }
-        do {
-            let page: IdeaPage = try await api.get("inspirations", ["offset": String(offset)])
-            guard ticket == ideasGeneration, version == ideasVersion else { return }
-            let existing: Set<Key> = append ? Set(ideas.map(\.id)) : []
-            ideas = (append ? ideas : []) + page.inspirations.filter { !existing.contains($0.id) }
-            ideasPage = ListPageState(version: version, query: [:], hasMore: page.hasMore)
-            if let choice = fittingIdea {
-                if let current = ideas.first(where: { $0.id == choice.id }) { fittingIdea = current }
-                else if !page.hasMore { fittingIdea = nil }
-            }
-            ideasError = nil
-        } catch {
-            if !Task.isCancelled && ticket == ideasGeneration { ideasError = error.localizedDescription }
-        }
-    }
 }
 
 struct PhotoLink: Identifiable {
@@ -115,16 +92,16 @@ struct RootView: View {
     var body: some View {
         @Bindable var store = store
         TabView(selection: $store.tab) {
-            NavigationStack { ScoreView() }
-                .tabItem { Label("打分", systemImage: "camera") }.tag(Screen.score)
-            NavigationStack { WardrobeView() }
-                .tabItem { Label("衣橱", systemImage: "tshirt") }.tag(Screen.closet)
             NavigationStack { IdeasView() }
                 .tabItem { Label("灵感", systemImage: "heart") }.tag(Screen.ideas)
-            NavigationStack { HistoryView() }
-                .tabItem { Label("历史", systemImage: "calendar") }.tag(Screen.history)
             NavigationStack { FittingView() }
                 .tabItem { Label("试衣", systemImage: "person.crop.square") }.tag(Screen.fitting)
+            NavigationStack { ScoreView() }
+                .tabItem { Label("打分", systemImage: "camera") }.tag(Screen.score)
+            NavigationStack { HistoryView() }
+                .tabItem { Label("历史", systemImage: "calendar") }.tag(Screen.history)
+            NavigationStack { WardrobeView() }
+                .tabItem { Label("衣橱", systemImage: "tshirt") }.tag(Screen.closet)
         }
         .task(id: store.version) { await store.loadItems() }
         .sheet(item: $store.editor) { item in NavigationStack { ItemEditor(item: item) } }
