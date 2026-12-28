@@ -24,7 +24,7 @@ export default {
       if (path === "/api/health") return json({ ok: true, ts: Date.now() });
       if (path === "/api/stats" && method === "GET") return await getStats(env);
       if (path === "/api/tryons/person") {
-        if (method === "GET") return await personGet(env);
+        if (method === "GET") return await personGet(env, url);
         if (method === "PUT") return await personPut(env, await request.json());
       }
       const match = /^\/api\/([a-z]+)(?:\/([^/]+))?$/.exec(path);

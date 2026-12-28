@@ -144,7 +144,23 @@ struct ItemsPage: Decodable { let items: [Garment]; let hasMore: Bool }
 struct RecordPage: Decodable { let records: [Outfit]; let hasMore: Bool }
 struct IdeaPage: Decodable { let inspirations: [Idea]; let hasMore: Bool }
 struct FittingPage: Decodable { let items: [Fitting] }
-struct Portrait: Decodable { let photoUrl: URL? }
+struct HistoryPhoto: Decodable, Identifiable {
+    let id: Key
+    let createdAt: String
+    let photoUrl: URL
+
+    var tryonFields: [String: String] {
+        ["person_record_id": id.description, "person_photo_path": photoUrl.path]
+    }
+}
+
+struct Portrait: Decodable {
+    let photoUrl: URL?
+    var records: [HistoryPhoto]
+    var hasMore: Bool
+
+    var suggested: HistoryPhoto? { photoUrl == nil ? records.first : nil }
+}
 struct WearResponse: Decodable { let wear: Wear? }
 
 struct HistoryFilter: Equatable {

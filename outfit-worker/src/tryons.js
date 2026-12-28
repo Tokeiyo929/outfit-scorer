@@ -117,13 +117,18 @@ async function fetchImageBytes(url) {
 }
 
 /* ---------------- 试穿 handlers ---------------- */
-/* 发起试穿（同步）：人像可选（缺省复用 outfit_meta 默认身材照）→ 先落 processing 行 →
+/* 发起试穿（同步）：使用指定穿搭、上传的人像或默认身材照 → 先落 processing 行 →
    Aidge 同步生图（最长约 55s）→ 结果图转存 COS → 更新 done/failed，一次请求返回 photo_url */
 async function tryonCreate(env, body) {
   const garmentId = String((body && body.garment_id) || "");
   if (!/^[1-9]\d{0,17}$/.test(garmentId)) return json({ error: "非法 garment_id" }, 400);
   const parsed = parsePhoto(body && body.person_photo);
   if (parsed && parsed.error) return json({ error: parsed.error }, parsed.status || 413);
+  const fromHistory = "person_record_id" in body || "person_photo_path" in body;
+  if (fromHistory && (parsed || typeof body.person_record_id !== "string" || !/^[1-9]\d{0,17}$/.test(body.person_record_id) ||
+      typeof body.person_photo_path !== "string" || !body.person_photo_path)) {
+    return json({ error: "请选择一张穿搭历史照片" }, 400);
+  }
 
   const sql = await database(env);
   const gRows = await sql`SELECT id, name, category, photo_key FROM garments WHERE id = ${garmentId}`;
@@ -133,7 +138,14 @@ async function tryonCreate(env, body) {
   if (!g.photo_key) return json({ error: "这件单品还没有照片，先去仓库拍一张" }, 400);
 
   let personKey;
-  if (parsed) {
+  if (fromHistory) {
+    // 仅使用数据库中的对象。核对预览路径，防止换图或删除后误用另一张照片。
+    const [record] = await sql`SELECT photo_key FROM outfits WHERE id = ${body.person_record_id}`;
+    if (!record?.photo_key || "/" + record.photo_key !== body.person_photo_path) {
+      return json({ error: "这张穿搭照已删除或更换，请重新选择" }, 409);
+    }
+    personKey = record.photo_key;
+  } else if (parsed) {
     // 传了新人像：存 COS 并顺手记为默认身材照，下次试穿可免传
     personKey = await storePhoto(env, parsed);
     await sql`INSERT INTO outfit_meta (k, v) VALUES ('person_photo_key', ${personKey})
@@ -141,7 +153,10 @@ async function tryonCreate(env, body) {
   } else {
     const meta = await sql`SELECT v FROM outfit_meta WHERE k = 'person_photo_key'`;
     personKey = (meta.length && meta[0].v) || "";
-    if (!personKey) return json({ error: "还没设默认身材照，先去试衣间拍一张" }, 400);
+    if (!personKey) return json({ error: "请选择历史穿搭照或添加身材照" }, 400);
+    if (body.default_photo_path != null && body.default_photo_path !== "/" + personKey) {
+      return json({ error: "默认身材照已更换，请重新确认" }, 409);
+    }
   }
 
   const rows = await sql`INSERT INTO outfit_tryons (garment_id, garment_name, garment_slot, person_key, status)
@@ -209,11 +224,21 @@ async function listTryons(env, url) {
   return json({ items });
 }
 
-async function personGet(env) {
+async function personGet(env, url) {
   const sql = await database(env);
-  const rows = await sql`SELECT v FROM outfit_meta WHERE k = 'person_photo_key'`;
-  if (!rows.length || !rows[0].v) return json({ photo_url: null });
-  return json({ photo_url: await cosSignedUrl(env, rows[0].v) });
+  const { limit, offset } = pagination(url);
+  const [[person], rows] = await sql.transaction([
+    sql`SELECT v FROM outfit_meta WHERE k = 'person_photo_key'`,
+    sql`SELECT id, created_at, photo_key FROM outfits WHERE photo_key <> ''
+        ORDER BY created_at DESC, id DESC LIMIT ${limit + 1} OFFSET ${offset}`,
+  ]);
+  const records = await Promise.all(rows.slice(0, limit).map(async r => ({
+    id: r.id, created_at: r.created_at, photo_url: await cosSignedUrl(env, r.photo_key),
+  })));
+  return json({
+    photo_url: person?.v ? await cosSignedUrl(env, person.v) : null,
+    records, has_more: rows.length > limit,
+  });
 }
 
 /* 换默认身材照。旧图不删：历史试穿行的 person_key 可能还引用它 */

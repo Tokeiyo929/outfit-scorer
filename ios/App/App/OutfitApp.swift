@@ -28,6 +28,7 @@ final class Store {
     var draft = Draft()
     var source: UIImage?
     var fittingID: Key?
+    var fittingSource = FittingSource.automatic
     var filter = HistoryFilter()
     var editor: Garment?
     var editingRecord: Outfit?

@@ -21,6 +21,16 @@ struct CoreTests {
         precondition(invalidSummary == nil)
         let summary: Summary = try API.decode(Data(#"{"records":[],"today_count":0}"#.utf8))
         precondition(summary.todayCount == 0 && summary.records.isEmpty)
+        let choices: Portrait = try API.decode(Data("""
+        {"photo_url":null,"records":[{"id":"42","created_at":"2026-12-20T21:35:00Z",
+         "photo_url":"https://fixture.invalid/outfit/a.jpg?signature=temporary"}],"has_more":true}
+        """.utf8))
+        precondition(choices.hasMore && choices.suggested?.tryonFields == [
+            "person_record_id":"42", "person_photo_path":"/outfit/a.jpg"
+        ])
+        let saved = Portrait(photoUrl: URL(string: "https://fixture.invalid/default"), records: choices.records, hasMore: false)
+        precondition(saved.suggested == nil)
+        precondition(Portrait(photoUrl: nil, records: [], hasMore: false).suggested == nil)
         let date = Beijing.parse("2026-12-31T16:01:00.000Z")!
         let filter = HistoryFilter(period: "按日", date: date, color: "牛仔蓝", garment: ids[1], byScore: true)
         precondition(filter.query == ["day":"2027-01-01", "color":"牛仔蓝", "garment_id":"2", "sort":"score"])

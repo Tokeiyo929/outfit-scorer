@@ -39,7 +39,7 @@ struct API {
             return try await Self.decode(data(URLRequest(url: url, timeoutInterval: timeout)))
         }
 
-        guard path == "records" else { return try await read(Self.base, timeout: 30) }
+        guard path == "records" || path == "tryons/person" else { return try await read(Self.base, timeout: 30) }
         do {
             return try await read(Self.base, timeout: 20)
         } catch let error as URLError {

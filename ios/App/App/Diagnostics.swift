@@ -94,7 +94,12 @@ final class FixtureProtocol: URLProtocol {
         case ("GET", "/api/inspirations"):
             json = ["has_more":false, "inspirations":[["id":"7","note":"通勤搭配","photo_url":Self.photo,"created_at":Self.date],
                                                         ["id":"8","note":"周末 · 高腰直筒裤与浅色针织","photo_url":Self.photo+"/bottom","created_at":Self.date]]]
-        case ("GET", "/api/tryons/person"): json = ["photo_url":Self.photo]
+        case ("GET", "/api/tryons/person"):
+            let photos = (1...6).map { index in
+                ["id":String(index), "created_at":"2026-12-\(21 - index)T06:00:00Z",
+                 "photo_url":Self.photo + "/\(index)"]
+            }
+            json = ["photo_url":NSNull(), "records":photos, "has_more":false]
         case ("GET", "/api/tryons"): json = ["items":[["id":"91","status":"done","error":"","garment_name":"毛衣","photo_url":Self.photo,"created_at":Self.date]]]
         case ("POST", "/api/records"): json = ["ok":true, "id":"40"]
         case ("GET", _) where url.host == "fixture.invalid":
@@ -135,6 +140,10 @@ final class FixtureProtocol: URLProtocol {
         guard let record = page.records.first, items.count == 3 else { throw Problem("fixture") }
         let retried: RecordPage = try await api.get("records", ["offset":"0", "photos":"outfit"])
         guard retried.records.first?.id == record.id else { throw Problem("history retry") }
+        let portraits: Portrait = try await api.get("tryons/person")
+        guard portraits.suggested?.id == record.id, portraits.records.count == 6 else {
+            throw Problem("history portrait")
+        }
         var draft = Draft(record)
         draft.setImage(FixtureProtocol.image("/photo"))
         guard draft.top?.name == "白色", draft.bottom?.rgb.b ?? 0 > 100,
