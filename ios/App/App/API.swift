@@ -33,10 +33,11 @@ struct API {
         return try decoder.decode(T.self, from: data)
     }
 
-    func data(_ request: URLRequest) async throws -> Data {
+    func data(_ request: URLRequest, retryServerError: Bool = false) async throws -> Data {
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else { throw Problem("无法读取服务器响应") }
+        if retryServerError && (500...599).contains(http.statusCode) { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
             struct Failure: Decodable { let error: String }
             let message = (try? JSONDecoder().decode(Failure.self, from: data))?.error
@@ -82,17 +83,22 @@ struct API {
         return try await send(Self.base.appending(path: path), method, payload, timeout: path == "tryons" ? 75 : 45)
     }
 
-    // 仅新增单品有服务端去重保证。两次上传使用相同的草稿编号和字节。
-    @discardableResult
-    func createItem(_ fields: [String: Any], photo: String, requestID: UUID) async throws -> Receipt {
-        let payload = try JSONSerialization.data(withJSONObject: [
-            "item": fields, "photo": photo, "request_id": requestID.uuidString
-        ], options: [.withoutEscapingSlashes])
+    // 这里仅传递签发凭证和确认入库所需的元数据，两个操作均可安全重试。
+    func itemRequest<T: Decodable>(_ path: String, _ body: [String: Any]) async throws -> T {
+        let payload = try JSONSerialization.data(withJSONObject: body)
+        func post(_ host: URL, retry: Bool) async throws -> T {
+            var request = URLRequest(url: host.appending(path: "items/" + path),
+                                     timeoutInterval: path == "upload" ? 4 : 7)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = payload
+            return try await Self.decode(data(request, retryServerError: retry))
+        }
         do {
-            return try await send(Self.base.appending(path: "items"), "POST", payload, timeout: 105)
-        } catch let error as URLError where Self.canSwitchHost(error) {
+            return try await post(Self.base, retry: true)
+        } catch let error as URLError where Self.canSwitchHost(error) || error.code == .badServerResponse {
             try Task.checkCancellation()
-            return try await send(Self.worker.appending(path: "items"), "POST", payload, timeout: 105)
+            return try await post(Self.worker, retry: false)
         }
     }
 

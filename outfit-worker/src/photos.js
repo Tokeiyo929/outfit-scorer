@@ -21,9 +21,12 @@ async function hmacSha1(data, key) {
 }
 function hex(buf) { return [...buf].map(b => b.toString(16).padStart(2, "0")).join(""); }
 
-function cosAuth(method, path, host, secretId, secretKey, expiry) {
+function cosAuth(method, path, host, secretId, secretKey, expiry, extra = {}) {
   return (async () => {
-    const formatStr = `${method}\n${path}\n\nhost=${host}\n`;
+    const headers = { ...extra, host };
+    const names = Object.keys(headers).sort();
+    const canonical = names.map(k => k + "=" + encodeURIComponent(headers[k])).join("&");
+    const formatStr = `${method}\n${path}\n\n${canonical}\n`;
     const sha1Hex = await sha1HexStr(formatStr);
     const now = Math.floor(Date.now() / 1000) - 60;
     const end = now + expiry;
@@ -31,8 +34,37 @@ function cosAuth(method, path, host, secretId, secretKey, expiry) {
     const strToSign = `sha1\n${signTime}\n${sha1Hex}\n`;
     const signKey = await hmacSha1(signTime, secretKey);
     const signature = await hmacSha1(strToSign, signKey);
-    return `q-sign-algorithm=sha1&q-ak=${secretId}&q-sign-time=${signTime}&q-key-time=${signTime}&q-header-list=host&q-url-param-list=&q-signature=${signature}`;
+    return `q-sign-algorithm=sha1&q-ak=${secretId}&q-sign-time=${signTime}&q-key-time=${signTime}&q-header-list=${names.join(";")}&q-url-param-list=&q-signature=${signature}`;
   })();
+}
+
+// 对象名只由服务端决定。重试同一份文件复用原路径，签名只允许写入指定长度与校验值的 JPEG。
+async function itemPhotoKey(env, requestId, size, md5) {
+  const { secretKey } = cosConfig(env);
+  const id = await hmacSha1(`garment:${requestId.toLowerCase()}:${size}:${md5}`, secretKey);
+  return CONFIG.storage.prefix + "garment-" + id + ".jpg";
+}
+
+async function itemUploadTicket(env, key, size, md5) {
+  const { secretId, secretKey, host } = cosConfig(env);
+  const headers = {
+    "content-length": String(size), "content-md5": md5,
+    "content-type": "image/jpeg", "x-cos-forbid-overwrite": "true",
+  };
+  const authorization = await cosAuth("put", "/" + key, host, secretId, secretKey, 360, headers);
+  return { upload_url: `https://${host}/${key}`, authorization };
+}
+
+async function checkItemPhoto(env, key, size) {
+  const url = await cosSignedUrl(env, key);
+  const response = await fetch(url, { headers: { Range: "bytes=0-2" }, signal: AbortSignal.timeout(5000) });
+  if (response.status >= 500) throw new Error("COS verification failed");
+  if (response.status !== 206 || response.headers.get("Content-Range") !== "bytes 0-2/" + size) {
+    await response.body?.cancel();
+    return false;
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
 }
 
 async function cosSignedUrl(env, key) {
@@ -119,4 +151,4 @@ async function storePhoto(env, parsed) {
   return key;
 }
 
-export { cosSignedUrl, cosDeleteObject, parsePhoto, storePhoto };
+export { cosSignedUrl, cosDeleteObject, parsePhoto, storePhoto, itemPhotoKey, itemUploadTicket, checkItemPhoto };

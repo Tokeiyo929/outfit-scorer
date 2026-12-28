@@ -1,6 +1,6 @@
 import { json } from "./http.js";
 import { listRecords, saveRecord, updateRecord, deleteRecord } from "./records.js";
-import { listItems, saveItem, updateItem, deleteItem } from "./items.js";
+import { listItems, saveItem, directItem, updateItem, deleteItem } from "./items.js";
 import { listInspirations, saveInspiration, deleteInspiration } from "./inspirations.js";
 import { getStats } from "./stats.js";
 import { listTryons, tryonGet, tryonCreate, personGet, personPut } from "./tryons.js";
@@ -23,6 +23,9 @@ export default {
     try {
       if (path === "/api/health") return json({ ok: true, ts: Date.now() });
       if (path === "/api/stats" && method === "GET") return await getStats(env);
+      if (method === "POST" && (path === "/api/items/upload" || path === "/api/items/complete")) {
+        return await directItem(env, await request.json(), path === "/api/items/upload");
+      }
       if (path === "/api/tryons/person") {
         if (method === "GET") return await personGet(env, url);
         if (method === "PUT") return await personPut(env, await request.json());

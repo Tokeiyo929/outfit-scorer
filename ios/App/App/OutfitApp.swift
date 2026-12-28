@@ -63,6 +63,12 @@ final class Store {
         tab = .fitting
     }
 
+    func addConfirmedItem(_ item: Garment) {
+        generation += 1
+        items.removeAll { $0.id == item.id }
+        items.insert(item, at: 0)
+    }
+
     func loadItems() async {
         generation += 1
         let ticket = generation

@@ -17,6 +17,11 @@ final class PhotoCache {
         memory.object(forKey: key as NSURL)
     }
 
+    func remember(_ image: UIImage, for url: URL) {
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        memory.setObject(image, forKey: API.photoKey(url) as NSURL, cost: cost)
+    }
+
     func remove(_ url: URL) {
         let key = API.photoKey(url)
         pending[key]?.cancel()
@@ -35,8 +40,7 @@ final class PhotoCache {
         defer { pending[key] = nil }
         let image = try await task.value
         guard !task.isCancelled else { throw CancellationError() }
-        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
-        memory.setObject(image, forKey: key as NSURL, cost: cost)
+        remember(image, for: key)
         return image
     }
 

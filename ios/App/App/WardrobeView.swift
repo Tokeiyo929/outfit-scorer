@@ -79,7 +79,7 @@ struct ItemEditor: View {
     @State private var original: UIImage?
     @State private var previewError: String?
     @State private var wear: Wear?
-    @State private var requestID = UUID()
+    @State private var upload = ItemUpload()
     @State private var busy = false
     @State private var confirm = false
     @State private var notice: Notice?
@@ -151,7 +151,10 @@ struct ItemEditor: View {
             ToolbarItem(placement: .cancellationAction) { CloseButton() }
             ToolbarItem(placement: .confirmationAction) {
                 if busy {
-                    ProgressView().accessibilityLabel("正在保存单品")
+                    HStack(spacing: 6) {
+                        ProgressView()
+                        Text(upload.stage.isEmpty ? "保存中" : upload.stage).font(.footnote)
+                    }
                 } else {
                     Button("保存") { Task { await save() } }.disabled(color == nil)
                 }
@@ -190,12 +193,15 @@ struct ItemEditor: View {
                     if store.draft.bottomID == item.id { store.draft.bottomID = nil }
                 }
             } else if let image {
-                try await store.api.createItem(fields, photo: image.garmentUpload(), requestID: requestID)
+                let jpeg = try image.garmentJPEG()
+                let added = try await upload.save(api: store.api, fields: fields, jpeg: jpeg)
+                if let url = added.photoUrl, let photo = UIImage(data: jpeg) {
+                    PhotoCache.shared.remember(photo, for: url)
+                }
+                store.addConfirmedItem(added)
             } else { throw Problem("请先选择照片") }
             store.version += 1
             dismiss()
-        } catch is URLError where item == nil {
-            notice = Notice("网络连接中断，暂时无法确认是否已保存。请保持此页面打开，联网后再点「保存」，同一单品不会重复添加。")
         } catch { notice = Notice(error.localizedDescription) }
     }
 }

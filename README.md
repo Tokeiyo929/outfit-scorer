@@ -26,7 +26,7 @@
 
 [IdeaLibrary](ios/App/App/Inspiration/IdeaLibrary.swift) 管理收藏、分页和当前灵感，供首页和试衣选择器共用。[FittingRoom](ios/App/App/Fitting/FittingRoom.swift) 管理身材照、试穿记录、生成和结果。确认时使用同一份 TryOnRequest 核对照片路径。只读请求可切换备用域名，生成请求不会自动重试。
 
-新增单品时，iOS 会将照片压缩到 512 KiB 以内，每次打开添加页分配一个 `request_id`。连接中断时自动切换一次备用域名，同一页面内再次保存沿用原编号。Worker 通过唯一索引去重，同一编号对应的内容发生变化且原记录已保存时返回 409。部署时先更新 Worker，再安装客户端。
+新增单品时，iOS 将 JPEG 压缩到 512 KiB 以内，向 `POST /api/items/upload` 申请限时凭证后直传腾讯云 COS。凭证限定对象路径、大小、Content-MD5 和类型，禁止覆盖。随后 `POST /api/items/complete` 核对照片长度、文件头并写入数据库，返回已保存的单品。两个元数据请求在连接中断时可切换一次备用域名。确认入库后才关闭编辑页，整次网络操作限制为 18 秒，同一页面内再次保存沿用原 `request_id`，数据库唯一索引防止重复创建。先部署 Worker，再安装客户端。
 
 ## 验证
 

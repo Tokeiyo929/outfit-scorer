@@ -82,7 +82,7 @@ final class FixtureProtocol: URLProtocol {
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         let summary = query?.first { $0.name == "summary" }?.value
         switch (request.httpMethod, path) {
-        case ("GET", "/api/items"), ("POST", "/api/items"):
+        case ("GET", "/api/items"), ("POST", "/api/items/upload"), ("POST", "/api/items/complete"):
             if url.host == API.base.host {
                 client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
                 return
@@ -91,11 +91,23 @@ final class FixtureProtocol: URLProtocol {
                 client?.urlProtocol(self, didFailWithError: URLError(.badURL))
                 return
             }
-            if request.httpMethod == "POST" {
-                json = ["ok":true, "id":"41"]
+            if path.hasSuffix("/upload") {
+                json = ["ok":true, "upload_url":"https://picture-1308512221.cos.ap-guangzhou.myqcloud.com/outfit/garment-test.jpg",
+                        "authorization":"fixture"]
+            } else if path.hasSuffix("/complete") {
+                json = ["ok":true, "item":Self.garments[0]]
             } else {
                 json = ["items":Self.garments, "has_more":false]
             }
+        case ("PUT", "/outfit/garment-test.jpg"):
+            guard request.value(forHTTPHeaderField: "Content-Type") == "image/jpeg",
+                  request.value(forHTTPHeaderField: "Content-MD5")?.count == 24,
+                  request.value(forHTTPHeaderField: "x-cos-forbid-overwrite") == "true" else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+                return
+            }
+            respond(Data(), url)
+            return
         case ("GET", "/api/records") where summary == "wear":
             json = ["wear":["n":5, "avg":82, "last":"前天", "best":["score":96,"date":"2026-12-20"] as [String:Any], "mates":[]] as [String:Any]]
         case ("GET", "/api/records") where summary == "1":
@@ -193,9 +205,12 @@ final class FixtureProtocol: URLProtocol {
         let restored = try await PhotoCache(disk: disk).image(rotated, api: api)
         guard restored.size == a.size else { throw Problem("photo disk cache") }
         let items = try await api.wardrobe()
-        let itemPhoto = try FixtureProtocol.image("/photo/top").garmentUpload()
-        let added = try await api.createItem(["category":"毛衣"], photo: itemPhoto, requestID: UUID())
-        guard added.id?.value == 41 else { throw Problem("item upload fallback") }
+        let itemPhoto = try FixtureProtocol.image("/photo/top").garmentJPEG()
+        let uploader = ItemUpload()
+        let added = try await uploader.save(api: api, fields: ["category":"毛衣"], jpeg: itemPhoto)
+        guard added.id.value == 12, added.category == "毛衣", uploader.stage.isEmpty else {
+            throw Problem("direct item upload and confirmation")
+        }
         let page: RecordPage = try await api.get("records")
         guard let record = page.records.first, items.count == 3 else { throw Problem("fixture") }
         let retried: RecordPage = try await api.get("records", ["offset":"0", "photos":"outfit"])

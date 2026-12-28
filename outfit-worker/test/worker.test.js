@@ -16,6 +16,7 @@ const referenceImages = [];
 const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==";
 let defaultHeader;
 let generationError;
+let uploaded;
 
 // 保留 Neon 的实际 SQL 构造、参数编码和响应解析，仅把 HTTP 传输接到内存 PostgreSQL。
 async function execute(conn, { query, params }) {
@@ -58,6 +59,10 @@ test.before(async () => {
     }
     if (url === "https://local/generated.png") return new Response(new Uint8Array([1, 2]), { headers: { "content-type": "image/png" } });
     if (options.headers?.Range === "bytes=0-32") return new Response(defaultHeader, { status: 206 });
+    if (options.headers?.Range === "bytes=0-2") {
+      if (new URL(url).pathname !== uploaded?.path) return new Response(null, { status: 404 });
+      return new Response(uploaded.header, { status: 206, headers: { "Content-Range": "bytes 0-2/" + uploaded.size } });
+    }
     storage.push([options.method, new URL(url).pathname]);
     return new Response(null, { status: 200 });
   });
@@ -71,6 +76,7 @@ test.beforeEach(async () => {
   referenceImages.length = 0;
   defaultHeader = new Uint8Array([255, 216, 255, 224]);
   generationError = null;
+  uploaded = null;
   requests.length = 0;
   storage.length = 0;
 });
@@ -96,6 +102,42 @@ test("严格路由、日期和图片输入", async () => {
   await call("items", "POST", { request_id: "invalid", photo }, 400);
   assert.equal(storage.length, 0);
   assert.equal(requests.length, 0);
+});
+
+test("单品直传指定大小、校验值与路径，确认原图后才能入库，重复确认不会重复创建", async () => {
+  const meta = { request_id: crypto.randomUUID(), size: 330873, md5: "1B2M2Y8AsgTpgAmY7PhCfg==" };
+  const prepare = data => call("items/upload", "POST", data);
+  for (const bad of [{ size: 524289 }, { size: -1 }, { size: "1" }, { md5: "?" }, { request_id: "" }]) {
+    await call("items/upload", "POST", { ...meta, ...bad }, 400);
+  }
+  const t = await prepare({ ...meta, photo_key: "outfit/previous.jpg" });
+  assert.match(t.authorization, /q-header-list=content-length;content-md5;content-type;host;x-cos-forbid-overwrite&/);
+  const path = new URL(t.upload_url).pathname;
+  assert.match(path, /^\/outfit\/garment-[0-9a-f]{40}\.jpg$/);
+  assert.equal((await prepare(meta)).upload_url, t.upload_url);
+  assert.notEqual((await prepare({ ...meta, size: 999 })).upload_url, t.upload_url);
+  assert.equal(requests.length, 0);
+  const save = (status = 200) => call("items/complete", "POST", { ...meta, item: { name: "直传单品" } }, status);
+  await save(422);
+  uploaded = { path, size: meta.size, header: new Uint8Array([1,2,3]) };
+  await save(422);
+  uploaded.header = new Uint8Array([255,216,255]);
+  uploaded.size--;
+  await save(422);
+  assert.equal((await call("items")).items.length, 0);
+  uploaded.size++;
+  const [a,b] = await Promise.all([save(),save()]);
+  assert.equal(a.id, b.id);
+  assert.equal(a.item.name, "直传单品");
+  assert.equal(a.item.id, a.id);
+  assert.equal(a.item.photo_url, a.photo_url);
+  assert.equal(a.item.create_id, undefined);
+  assert.equal("/" + a.photo_key, path);
+  uploaded = null;
+  assert.equal((await save()).id, a.id);
+  await call("items/complete", "POST", { ...meta, item: { name: "已修改" } }, 409);
+  assert.equal((await call("items")).items.length, 1);
+  assert.equal(storage.length, 0);
 });
 
 test("新增单品回执丢失时复用原记录，不覆盖字段或重复上传", async () => {
