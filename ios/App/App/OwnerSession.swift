@@ -127,16 +127,6 @@ final class OwnerSession {
             return true
         } catch { message = error.localizedDescription; return false }
     }
-
-    func logout() async {
-        guard let api = store?.api, !busy else { return }
-        busy = true
-        forget()
-        message = nil
-        do { _ = try await api.loginRequest("logout") }
-        catch { message = "已退出本机登录，未能确认服务器会话是否失效。下次登录会替换旧会话。" }
-        busy = false
-    }
 }
 
 struct LoginView: View {

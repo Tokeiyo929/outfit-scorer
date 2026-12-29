@@ -7,31 +7,31 @@ struct FittingView: View {
     @State private var confirmingDefault = false
     @State private var notice: Notice?
     @State private var deletion: Key?
-    @State private var savingResult = false
 
     private var room: FittingRoom { store.fitting }
 
     var body: some View {
         @Bindable var fitting = room
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                if let result = room.result {
-                    FittingResultView(result: result, saving: $savingResult)
-                        .disabled(room.busy)
-                } else if !historyOnly {
+        VStack(spacing: 0) {
+            if let result = room.result {
+                FittingResultView(result: result)
+                    .id(result.id)
+                    .disabled(room.busy)
+                    .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 16)
+            } else if !historyOnly {
+                ScrollView {
                     composer
+                        .frame(maxWidth: 690)
+                        .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
+                        .frame(maxWidth: .infinity)
                 }
             }
-            .frame(maxWidth: 690)
-            .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
-            .frame(maxWidth: .infinity)
         }
-        .id(room.result?.id)
         .navigationTitle(room.result == nil ? "试穿这套" : "试穿效果")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                CloseButton().disabled(room.deletingID != nil || savingResult)
+                CloseButton().disabled(room.deletingID != nil)
             }
             ToolbarItem(placement: .primaryAction) {
                 if room.deletingID != nil {
@@ -39,11 +39,11 @@ struct FittingView: View {
                 } else if let result = room.result {
                     Button("删除试穿记录", systemImage: "trash", role: .destructive) {
                         deletion = result.id
-                    }.disabled(room.busy || savingResult)
+                    }.disabled(room.busy)
                 }
             }
         }
-        .interactiveDismissDisabled(room.deletingID != nil || savingResult)
+        .interactiveDismissDisabled(room.deletingID != nil)
         .onChange(of: room.result?.id) { before, after in
             if before != nil && after == nil { dismiss() }
         }
@@ -143,7 +143,7 @@ extension View {
             }
             Button("取消", role: .cancel) {}
         } message: { _ in
-            Text("将永久删除这条记录和生成图。身材照、灵感图和已存到相册的照片都会保留。")
+            Text("将永久删除这条记录和生成图。身材照和灵感图会保留。")
         }
         .notice(notice)
     }

@@ -89,7 +89,7 @@ final class FixtureProtocol: URLProtocol {
             return
         }
         switch (request.httpMethod, path) {
-        case ("POST", "/api/auth/send"), ("GET", "/api/auth/session"), ("POST", "/api/auth/logout"):
+        case ("POST", "/api/auth/send"), ("GET", "/api/auth/session"):
             json = ["ok":true]
         case ("POST", "/api/auth/verify"): json = ["ok":true, "token":Self.loginToken]
         case ("GET", "/api/items"), ("POST", "/api/items/upload"), ("POST", "/api/items/complete"):
