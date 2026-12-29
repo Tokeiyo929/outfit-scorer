@@ -138,7 +138,7 @@ final class FixtureProtocol: URLProtocol {
             json = ["records":[Self.record], "has_more":false]
         case ("GET", "/api/stats"): json = Self.report
         case ("GET", "/api/inspirations"):
-            let notes = ["通勤搭配", "周末 · 高腰直筒裤与浅色针织", "湖蓝配牛仔", "粉色短袖", "暖黄色上衣", "黑白配"]
+            let notes = ["通勤搭配", "周末 · 高腰直筒裤与浅色针织", "湖蓝配牛仔", "粉色短袖", "暖黄色上衣", ""]
             let ideas = notes.enumerated().map { i, note in
                 ["id":String(i+7), "note":note, "photo_url":Self.photo+"/idea\(i+7)", "created_at":Self.date]
             }
@@ -155,12 +155,20 @@ final class FixtureProtocol: URLProtocol {
             }
             json = ["photo_url":NSNull(), "records":photos, "has_more":false]
         case ("GET", "/api/tryons"):
-            json = ["items":[
-                ["id":"91","status":"done","error":"","title":"周末","photo_url":Self.photo+"/2","created_at":Self.date],
-                ["id":"90","status":"done","error":"","title":"牛仔","photo_url":Self.photo+"/3","created_at":Self.date],
-                ["id":"89","status":"done","error":"","title":"短袖","photo_url":Self.photo+"/4","created_at":Self.date],
-                ["id":"88","status":"failed","error":"请选择清晰的单人照","title":"通勤","created_at":Self.date]
-            ]]
+            if query?.contains(URLQueryItem(name: "offset", value: "4")) == true {
+                json = ["has_more":false, "items":[
+                    ["id":"87","status":"done","error":"","title":"黑白配","photo_url":Self.photo+"/1"]
+                ]]
+            } else {
+                json = ["has_more":true, "items":[
+                    ["id":"91","status":"done","error":"","title":"周末","photo_url":Self.photo+"/2",
+                     "inspiration_id":"7","inspiration_photo_url":Self.photo+"/idea7"],
+                    ["id":"90","status":"done","error":"","title":"牛仔","photo_url":Self.photo+"/3",
+                     "inspiration_id":"8","inspiration_photo_url":Self.photo+"/idea8"],
+                    ["id":"89","status":"done","error":"","title":"短袖","photo_url":Self.photo+"/4"],
+                    ["id":"88","status":"failed","error":"请选择清晰的单人照","title":"通勤"]
+                ]]
+            }
         case ("POST", "/api/tryons"):
             json = ["ok":true, "id":"92", "photo_url":Self.photo+"/result"]
         case ("DELETE", "/api/tryons/92"), ("DELETE", "/api/tryons/88"), ("DELETE", "/api/tryons/91"):
@@ -303,7 +311,9 @@ final class FixtureProtocol: URLProtocol {
         } catch is URLError {}
         guard room.history.count == 3, room.result?.id.value == 90, !room.busy else { throw Problem("delete offline") }
         room.open(room.history[0])
-        guard room.result?.request == nil else { throw Problem("unrelated comparison") }
+        guard room.result?.request == nil, room.result?.inspirationPhotoUrl?.path == "/photo/idea7" else {
+            throw Problem("historical inspiration comparison")
+        }
         try await room.remove(room.history[0].id)
         guard room.result == nil, room.history.map({ $0.id.value }) == [90, 89] else { throw Problem("remove open history") }
         room.choose(library.items[1])
@@ -327,13 +337,19 @@ final class FixtureProtocol: URLProtocol {
         } catch is URLError {}
         guard library.items.count == 6, !room.busy else { throw Problem("retain idea offline") }
         try await room.removeIdea(library.items[2])
-        guard room.idea?.id == next.idea.id, room.result?.ideaDeleted == false else { throw Problem("unrelated idea") }
+        guard room.idea?.id == next.idea.id, room.result?.inspirationPhotoUrl == url else { throw Problem("unrelated idea") }
         PhotoCache.shared.remember(FixtureProtocol.image("/photo"), for: url)
         try await room.removeIdea(next.idea)
         guard library.items.map({ $0.id.value }) == [8, 10, 11, 12], library.page?.loadedAt == loadedAt,
               room.idea == nil, room.prepare() == nil, room.person?.matches(next.person) == true,
-              room.result?.ideaDeleted == true, room.result?.url == original, room.history.count == 4,
+              room.result?.inspirationPhotoUrl == nil, room.result?.url == original, room.history.count == 4,
+              room.history[0].inspirationPhotoUrl == nil, room.history[1].inspirationPhotoUrl != nil,
               PhotoCache.shared.cached(url) == nil, !room.busy else { throw Problem("delete selected inspiration") }
+        await room.loadHistory(append: true)
+        await room.loadHistory()
+        guard !room.hasMoreHistory, room.history.map({ $0.id.value }) == [91, 90, 89, 88, 87] else {
+            throw Problem("history pagination and reuse")
+        }
     }
 
     private static func wait(_ name: String, until ready: () -> Bool) async throws {
@@ -358,7 +374,7 @@ final class FixtureProtocol: URLProtocol {
                 UIApplication.shared.connectedScenes.contains { $0.activationState == .foregroundActive }
         }
         try await Task.sleep(for: .seconds(4))
-        try await shot("ideas") { !s.ideas.items.isEmpty }
+        try await shot("ideas") { !s.ideas.items.isEmpty && !s.fitting.history.isEmpty }
         s.tryOn(s.ideas.items[0])
         try await shot("fitting") {
             s.tab == .ideas && s.showingFitting && s.fitting.idea?.id == s.ideas.items.first?.id && s.fitting.person != nil
@@ -372,9 +388,10 @@ final class FixtureProtocol: URLProtocol {
         try await shot("result") { s.fitting.result != nil }
         s.showingFitting = false
         try await Task.sleep(for: .seconds(1))
-        s.showingFittingHistory = true
-        try await shot("picker-history") { !s.fitting.history.isEmpty }
-        s.showingFittingHistory = false
+        s.fitting.historyExpanded = true
+        await s.fitting.loadHistory(append: true)
+        try await shot("picker-history") { s.fitting.history.count == 5 }
+        s.fitting.historyExpanded = false
         try await Task.sleep(for: .seconds(1))
         s.tab = .score
         try await shot("home") { s.summary != nil && s.items.count == 3 }

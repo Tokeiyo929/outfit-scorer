@@ -85,7 +85,9 @@ struct Idea: Decodable, Identifiable {
 struct Fitting: Decodable, Identifiable {
     let id: Key
     let photoUrl: URL?
-    let title, status, createdAt, error: String
+    let inspirationId: Key?
+    var inspirationPhotoUrl: URL?
+    let title, status, error: String
 }
 
 struct Summary: Decodable {
@@ -143,7 +145,10 @@ struct Wear: Decodable {
 struct ItemsPage: Decodable { let items: [Garment]; let hasMore: Bool }
 struct RecordPage: Decodable { let records: [Outfit]; let hasMore: Bool }
 struct IdeaPage: Decodable { let inspirations: [Idea]; let hasMore: Bool }
-struct FittingPage: Decodable { let items: [Fitting] }
+struct FittingPage: Decodable {
+    let items: [Fitting]
+    let hasMore: Bool
+}
 struct HistoryPhoto: Decodable, Identifiable {
     let id: Key
     let createdAt: String

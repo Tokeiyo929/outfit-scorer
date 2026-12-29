@@ -20,12 +20,12 @@ struct PersonPicker: View {
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 190), spacing: 12)], spacing: 16) {
                         if let url = page.photoUrl {
-                            SelectionTile(url: url, title: "共享默认照", selected: room.person?.matches(.saved(url)) == true) {
+                            SelectionTile(url: url, title: "默认身材照", selected: room.person?.matches(.saved(url)) == true) {
                                 select(nil)
                             }
                         }
                         ForEach(page.records) { photo in
-                            SelectionTile(url: photo.photoUrl, title: Beijing.label(photo.createdAt),
+                            SelectionTile(url: photo.photoUrl, title: nil,
                                           selected: room.person?.matches(.history(photo)) == true) {
                                 select(.history(photo))
                             }
@@ -56,7 +56,7 @@ struct PersonPicker: View {
 
 private struct SelectionTile: View {
     let url: URL
-    let title: String
+    let title: String?
     let selected: Bool
     let action: () -> Void
 
@@ -73,71 +73,11 @@ private struct SelectionTile: View {
                                 .padding(8)
                         }
                     }
-                Text(title).font(.footnote).lineLimit(1)
+                if let title { Text(title).font(.footnote).lineLimit(1) }
             }
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title ?? "历史穿搭照")
         .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
-struct FittingHistory: View {
-    @State private var showingResult = false
-    @State private var deletion: Key?
-    @State private var notice: Notice?
-    let room: FittingRoom
-
-    var body: some View {
-        List {
-            if room.operation == .generate {
-                ProgressView("正在生成试穿效果…")
-            }
-            if let error = room.historyError {
-                LoadError(message: error) { await room.loadHistory() }
-            }
-            ForEach(room.history) { row in
-                Button {
-                    room.open(row)
-                    showingResult = room.result != nil
-                } label: {
-                    HStack(spacing: 14) {
-                        RemotePhoto(url: row.photoUrl, fit: true).frame(width: 80, height: 104)
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(row.title).font(.headline).lineLimit(2)
-                            Text(Beijing.label(row.createdAt)).font(.footnote).foregroundStyle(.secondary)
-                            if row.status == "failed" {
-                                Text(row.error.isEmpty ? "生成失败" : row.error).font(.footnote).foregroundStyle(.red)
-                            } else if row.status != "done" {
-                                Label("正在生成，下拉刷新进度", systemImage: "clock").font(.footnote)
-                            }
-                        }
-                        Spacer()
-                        if room.deletingID == row.id { ProgressView() }
-                        else if row.photoUrl != nil { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
-                    }.contentShape(Rectangle())
-                }
-                .buttonStyle(.plain).disabled(row.photoUrl == nil || room.busy)
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if !room.busy && (row.status == "done" || row.status == "failed") {
-                        Button("删除", systemImage: "trash") { deletion = row.id }.tint(.red)
-                    }
-                }
-            }
-        }
-        .overlay {
-            if room.history.isEmpty && room.historyError == nil && room.operation != .generate {
-                if room.loadingHistory { ProgressView() }
-                else { ContentUnavailableView("还没有试穿记录", systemImage: "clock") }
-            }
-        }
-        .navigationTitle("试穿记录").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton().disabled(room.deletingID != nil) } }
-        .interactiveDismissDisabled(room.deletingID != nil)
-        .sheet(isPresented: $showingResult) {
-            NavigationStack { FittingView(historyOnly: true) }
-        }
-        .fittingDeletion(room: room, target: $deletion, notice: $notice)
-        .task { await room.loadHistory() }
-        .refreshable { await room.loadHistory() }
     }
 }

@@ -29,8 +29,6 @@ struct IdeaEditor: View {
                 PhotoInput { photo = $0 }
                 TextField("写下喜欢的配色或搭配细节（选填）", text: $note, axis: .vertical)
                     .lineLimit(2...5).padding(14).background(.quaternary, in: RoundedRectangle(cornerRadius: 14))
-                Label("收藏后，共享衣橱的其他使用者也能看到这张照片。", systemImage: "person.2")
-                    .font(.footnote).foregroundStyle(.secondary)
             }.padding(20)
         }
         .navigationTitle("收藏灵感").navigationBarTitleDisplayMode(.inline)

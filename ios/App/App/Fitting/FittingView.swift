@@ -143,7 +143,7 @@ extension View {
             }
             Button("取消", role: .cancel) {}
         } message: { _ in
-            Text("这条记录和生成图会从共享试穿记录中永久删除。身材照、灵感图和已存到相册的照片都会保留。")
+            Text("将永久删除这条记录和生成图。身材照、灵感图和已存到相册的照片都会保留。")
         }
         .notice(notice)
     }

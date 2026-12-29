@@ -87,5 +87,5 @@ final class IdeaLibrary {
 }
 
 extension Idea {
-    var caption: String { note.isEmpty ? Beijing.label(createdAt) : note }
+    var caption: String { note.isEmpty ? "穿搭灵感" : note }
 }

@@ -52,7 +52,8 @@ struct FittingResult {
     let id: Key
     let url: URL
     let request: TryOnRequest?
-    var ideaDeleted = false
+    let inspirationId: Key?
+    var inspirationPhotoUrl: URL?
 }
 
 @MainActor @Observable
@@ -65,6 +66,10 @@ final class FittingRoom {
     private var overridePhoto: PersonPhoto?
     private var portraitTicket = 0
     private var historyTicket = 0
+    private var historyLoaded: Date?
+    private var historyOffset = 0
+    private(set) var hasMoreHistory = false
+    var historyExpanded = false
     private var portraitOffset = 0
     private var portraitVersion: Int?
     private var portraitsLoaded: Date?
@@ -114,7 +119,8 @@ final class FittingRoom {
     func open(_ row: Fitting) {
         guard !busy, let url = row.photoUrl else { return }
         let last = lastGeneration?.id == row.id ? lastGeneration : nil
-        result = FittingResult(id: row.id, url: url, request: last?.request, ideaDeleted: last?.ideaDeleted ?? false)
+        result = FittingResult(id: row.id, url: url, request: last?.request,
+                               inspirationId: row.inspirationId, inspirationPhotoUrl: row.inspirationPhotoUrl)
         failure = nil
     }
 
@@ -127,8 +133,13 @@ final class FittingRoom {
         removingIdea = true
         defer { removingIdea = false }
         try await library.remove(item)
-        if result?.request?.idea.id == item.id { result?.ideaDeleted = true }
-        if lastGeneration?.request?.idea.id == item.id { lastGeneration?.ideaDeleted = true }
+        historyTicket += 1
+        loadingHistory = false
+        for index in history.indices where history[index].inspirationId == item.id {
+            history[index].inspirationPhotoUrl = nil
+        }
+        if result?.inspirationId == item.id { result?.inspirationPhotoUrl = nil }
+        if lastGeneration?.inspirationId == item.id { lastGeneration?.inspirationPhotoUrl = nil }
     }
 
     func invalidatePhoto(_ id: Key) {
@@ -175,15 +186,27 @@ final class FittingRoom {
         }
     }
 
-    func loadHistory() async {
+    func loadHistory(append: Bool = false, force: Bool = false) async {
+        if append {
+            guard hasMoreHistory, !loadingHistory else { return }
+        } else if !force, historyError == nil, let historyLoaded,
+                  Date().timeIntervalSince(historyLoaded) < 300,
+                  !history.contains(where: { $0.status == "processing" }) {
+            return
+        }
         historyTicket += 1
         let ticket = historyTicket
+        let offset = append ? historyOffset : 0
         loadingHistory = true
         defer { if ticket == historyTicket { loadingHistory = false } }
         do {
-            let page: FittingPage = try await api.get("tryons", ["limit": "50"])
+            let page: FittingPage = try await api.get("tryons", ["limit": "24", "offset": String(offset)])
             guard ticket == historyTicket, !Task.isCancelled else { return }
-            history = page.items
+            var ids = Set<Key>()
+            history = ((append ? history : []) + page.items).filter { ids.insert($0.id).inserted }
+            historyOffset = offset + page.items.count
+            hasMoreHistory = page.hasMore && !page.items.isEmpty
+            historyLoaded = Date()
             historyError = nil
         } catch {
             if ticket == historyTicket && !Task.isCancelled { historyError = error.localizedDescription }
@@ -202,7 +225,10 @@ final class FittingRoom {
         let photo = history.first { $0.id == id }?.photoUrl
             ?? (result?.id == id ? result?.url : nil)
             ?? (lastGeneration?.id == id ? lastGeneration?.url : nil)
-        history.removeAll { $0.id == id }
+        if let index = history.firstIndex(where: { $0.id == id }) {
+            history.remove(at: index)
+            historyOffset = max(0, historyOffset - 1)
+        }
         if result?.id == id { compose() }
         if lastGeneration?.id == id { lastGeneration = nil }
         if let photo { PhotoCache.shared.remove(photo) }
@@ -226,7 +252,8 @@ final class FittingRoom {
         do {
             let receipt = try await api.write("tryons", "POST", request.payload())
             guard let id = receipt.id, let url = receipt.photoUrl else { throw Problem("未收到图片，请刷新试穿记录") }
-            result = FittingResult(id: id, url: url, request: request)
+            result = FittingResult(id: id, url: url, request: request,
+                                   inspirationId: request.idea.id, inspirationPhotoUrl: request.idea.photoUrl)
             lastGeneration = result
             if request.person.isUpload {
                 portraitsLoaded = nil
@@ -237,7 +264,7 @@ final class FittingRoom {
             failure = error is URLError ? "连接中断，生成可能仍在进行。请先查看试穿记录，避免重复生成。" : error.localizedDescription
         }
         operation = nil
-        await loadHistory()
+        await loadHistory(force: true)
     }
 
     func saveDefault() async throws {

@@ -106,12 +106,14 @@ async function signTryon(env, r) {
     error: r.error || "",
   };
   if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
+  if (r.inspiration_key) out.inspiration_photo_url = await cosSignedUrl(env, r.inspiration_key);
   return out;
 }
 
 async function tryonGet(env, id) {
   const sql = await database(env);
-  const [row] = await sql`SELECT * FROM outfit_tryons WHERE id = ${id}`;
+  const [row] = await sql`SELECT t.*, i.photo_key AS inspiration_key FROM outfit_tryons t
+    LEFT JOIN outfit_inspirations i ON i.id = t.inspiration_id WHERE t.id = ${id}`;
   if (!row) return json({ error: "试穿记录不存在" }, 404);
   return json(await signTryon(env, row));
 }
@@ -143,12 +145,14 @@ async function tryonDelete(env, id) {
 }
 
 async function listTryons(env, url) {
-  const { limit } = pagination(url, 50);
+  const { limit, offset } = pagination(url, 50);
   const sql = await database(env);
-  const rows = await sql`SELECT id, created_at, inspiration_id, inspiration_note, garment_name, result_key, status, error
-    FROM outfit_tryons ORDER BY created_at DESC, id DESC LIMIT ${limit}`;
-  const items = await Promise.all(rows.map(r => signTryon(env, r)));
-  return json({ items });
+  const rows = await sql`SELECT t.id, t.created_at, t.inspiration_id, t.inspiration_note,
+      t.garment_name, t.result_key, t.status, t.error, i.photo_key AS inspiration_key
+    FROM outfit_tryons t LEFT JOIN outfit_inspirations i ON i.id = t.inspiration_id
+    ORDER BY t.created_at DESC, t.id DESC LIMIT ${limit + 1} OFFSET ${offset}`;
+  const items = await Promise.all(rows.slice(0, limit).map(r => signTryon(env, r)));
+  return json({ items, has_more: rows.length > limit });
 }
 
 async function personGet(env, url) {

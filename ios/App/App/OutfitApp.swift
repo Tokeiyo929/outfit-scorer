@@ -44,7 +44,6 @@ final class Store {
     var viewing: PhotoLink?
     var previewIdea: Idea?
     var showingFitting = false
-    var showingFittingHistory = false
     var addItem = false
     var addIdea = false
     var cropping = false
@@ -118,9 +117,6 @@ struct RootView: View {
         .sheet(isPresented: $store.showingFitting) {
             NavigationStack { FittingView() }
                 .presentationDetents(store.fitting.result == nil ? [.fraction(0.72), .large] : [.large])
-        }
-        .sheet(isPresented: $store.showingFittingHistory) {
-            NavigationStack { FittingHistory(room: store.fitting) }
         }
         .sheet(item: $store.editingRecord) { record in NavigationStack { RecordEditor(record: record) } }
         .sheet(isPresented: $store.showingStats) { NavigationStack { ReportView() } }

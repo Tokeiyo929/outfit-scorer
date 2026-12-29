@@ -14,42 +14,65 @@ struct FittingResultView: View {
         case result = "试穿效果", person = "我的原照", idea = "灵感图"
     }
 
+    private var sources: [Comparison] {
+        var values: [Comparison] = [.result]
+        if result.inspirationPhotoUrl != nil { values.append(.idea) }
+        if result.request != nil { values.append(.person) }
+        return values
+    }
+
     var body: some View {
-        VStack(spacing: 14) {
-            if result.request != nil {
-                Picker("对比照片", selection: $comparison) {
-                    ForEach(Comparison.allCases.filter { !result.ideaDeleted || $0 != .idea }, id: \.self) {
-                        Text($0.rawValue).tag($0)
+        VStack(spacing: 16) {
+            Rectangle().fill(.clear).aspectRatio(0.82, contentMode: .fit)
+                .frame(maxHeight: 470)
+                .overlay { picture(comparison) }
+                .overlay(alignment: .bottomTrailing) {
+                    if comparison == .result {
+                        Button { zooming = true } label: {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .padding(12).background(.regularMaterial, in: Circle())
+                        }
+                        .accessibilityLabel("放大试穿效果").padding(10)
                     }
-                }.pickerStyle(.segmented)
-            }
-            Button { zooming = true } label: {
-                Rectangle().fill(.clear).aspectRatio(0.85, contentMode: .fit)
-                    .frame(maxHeight: 460)
-                    .overlay { preview }
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                            .padding(12).background(.regularMaterial, in: Circle()).padding(12)
+                }
+            if sources.count > 1 {
+                HStack(spacing: 24) {
+                    ForEach(sources, id: \.self) { source in
+                        Button { comparison = source } label: {
+                            VStack(spacing: 5) {
+                                picture(source)
+                                    .frame(width: 54, height: 64)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .overlay {
+                                        if comparison == source {
+                                            RoundedRectangle(cornerRadius: 12).strokeBorder(.indigo, lineWidth: 2)
+                                        }
+                                    }
+                                Text(source.rawValue).font(.caption.weight(.medium))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(comparison == source ? .isSelected : [])
                     }
+                }
             }
-            .buttonStyle(.plain).accessibilityLabel("放大" + comparison.rawValue)
             Button { Task { await save() } } label: {
                 if saving { ProgressView().frame(maxWidth: .infinity) }
-                else { Label("保存效果", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
+                else { Label("保存试穿效果", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
             }
             .buttonStyle(.borderedProminent).controlSize(.large).disabled(saving)
         }
-        .onChange(of: result.ideaDeleted) { _, deleted in
-            if deleted && comparison == .idea { comparison = .result }
+        .onChange(of: result.inspirationPhotoUrl) { _, url in
+            if url == nil && comparison == .idea { comparison = .result }
         }
         .sheet(isPresented: $zooming) {
-            NavigationStack { ZoomablePhoto { preview } }
+            NavigationStack { ZoomablePhoto { picture(.result) } }
         }
         .notice($notice)
     }
 
-    @ViewBuilder private var preview: some View {
-        switch comparison {
+    @ViewBuilder private func picture(_ source: Comparison) -> some View {
+        switch source {
         case .result:
             RemotePhoto(url: result.url, fit: true)
         case .person:
@@ -59,7 +82,7 @@ struct FittingResultView: View {
                 RemotePhoto(url: result.request?.person.remoteURL, fit: true)
             }
         case .idea:
-            RemotePhoto(url: result.ideaDeleted ? result.url : result.request?.idea.photoUrl, fit: true)
+            RemotePhoto(url: result.inspirationPhotoUrl, fit: true)
         }
     }
 

@@ -397,12 +397,22 @@ test("灵感试穿不依赖衣橱，删除收藏后生成结果仍可查看，�
   const result = await call("tryons", "POST", reference(idea));
   assert.equal(result.status, "done");
   assert.ok(result.photo_url);
+  const page = await call("tryons?limit=1");
+  assert.equal(page.has_more, true);
+  assert.equal(new URL(page.items[0].inspiration_photo_url).pathname, "/" + idea.photo_key);
+  assert.equal(new URL((await call("tryons/" + result.id)).inspiration_photo_url).pathname, "/" + idea.photo_key);
+  const older = await call("tryons?limit=1&offset=1");
+  assert.equal(older.has_more, false);
+  assert.equal(older.items[0].title, "毛衣");
   await call("inspirations/" + idea.id, "DELETE");
   const record = await call("tryons/" + result.id);
+  assert.equal(record.inspiration_photo_url, undefined);
+  assert.equal(new URL(record.photo_url).pathname, new URL(result.photo_url).pathname);
   assert.equal(record.title, "秋日通勤");
   assert.equal(record.inspiration_id, idea.id);
   const { items } = await call("tryons");
   assert.equal(items[0].id, record.id);
+  assert.equal(items[0].inspiration_photo_url, undefined);
   assert.equal(items[1].title, "毛衣");
 });
 
