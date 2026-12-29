@@ -1,7 +1,7 @@
 import UIKit
 import Observation
 
-/// 灵感页和试衣选择器共用同一份分页、选中项和缓存。
+/// 在灵感页发起试穿时，记住当前选中的穿搭。
 @MainActor @Observable
 final class IdeaLibrary {
     private let api: API
@@ -59,7 +59,7 @@ final class IdeaLibrary {
         page = nil
     }
 
-    func add(_ image: UIImage, note: String, select: Bool) async throws {
+    func add(_ image: UIImage, note: String) async throws {
         let caption = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = try await api.write("inspirations", "POST", ["photo": try image.upload(), "note": caption])
         invalidate()
@@ -67,7 +67,6 @@ final class IdeaLibrary {
             let idea = Idea(id: id, photoUrl: url, note: caption, createdAt: date)
             items.removeAll { $0.id == id }
             items.insert(idea, at: 0)
-            if select { choose(idea) }
         }
         await load(force: true)
     }

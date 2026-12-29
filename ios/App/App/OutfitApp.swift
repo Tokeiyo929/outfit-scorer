@@ -21,7 +21,7 @@ struct OutfitApp: App {
 }
 
 enum Screen: Int, CaseIterable {
-    case score, closet, ideas, history, fitting
+    case score, closet, ideas, history
 }
 
 @MainActor @Observable
@@ -43,6 +43,8 @@ final class Store {
     var showingSuggestions = false
     var viewing: PhotoLink?
     var previewIdea: Idea?
+    var showingFitting = false
+    var showingFittingHistory = false
     var addItem = false
     var addIdea = false
     var cropping = false
@@ -62,7 +64,7 @@ final class Store {
     func tryOn(_ idea: Idea) {
         guard !fitting.busy, idea.photoUrl != nil else { return }
         fitting.choose(idea)
-        tab = .fitting
+        showingFitting = true
     }
 
     func addConfirmedItem(_ item: Garment) {
@@ -102,8 +104,6 @@ struct RootView: View {
         TabView(selection: $store.tab) {
             NavigationStack { IdeasView() }
                 .tabItem { Label("灵感", systemImage: "heart") }.tag(Screen.ideas)
-            NavigationStack { FittingView() }
-                .tabItem { Label("试衣", systemImage: "person.crop.square") }.tag(Screen.fitting)
             NavigationStack { ScoreView() }
                 .tabItem { Label("打分", systemImage: "camera") }.tag(Screen.score)
             NavigationStack { HistoryView() }
@@ -115,6 +115,13 @@ struct RootView: View {
         .sheet(item: $store.editor) { item in NavigationStack { ItemEditor(item: item) } }
         .sheet(isPresented: $store.addItem) { NavigationStack { ItemEditor(item: nil) } }
         .sheet(isPresented: $store.addIdea) { NavigationStack { IdeaEditor() } }
+        .sheet(isPresented: $store.showingFitting) {
+            NavigationStack { FittingView() }
+                .presentationDetents(store.fitting.result == nil ? [.fraction(0.72), .large] : [.large])
+        }
+        .sheet(isPresented: $store.showingFittingHistory) {
+            NavigationStack { FittingHistory(room: store.fitting) }
+        }
         .sheet(item: $store.editingRecord) { record in NavigationStack { RecordEditor(record: record) } }
         .sheet(isPresented: $store.showingStats) { NavigationStack { ReportView() } }
         .sheet(isPresented: $store.showingSuggestions) { NavigationStack { SuggestionsView() } }

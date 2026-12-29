@@ -60,10 +60,6 @@ struct HistoryView: View {
                 }.buttonStyle(.plain)
                 .contextMenu {
                     if let url = record.photoUrl {
-                        Button("用这张照片试衣", systemImage: "person.crop.square") {
-                            store.fitting.choose(.history(HistoryPhoto(id: record.id, createdAt: record.createdAt, photoUrl: url)))
-                            store.tab = .fitting
-                        }.disabled(store.fitting.busy)
                         Button("查看大图") { store.viewing = PhotoLink(id: url) }
                     }
                     Button("筛选上衣颜色") { store.filter.color = record.top.name }

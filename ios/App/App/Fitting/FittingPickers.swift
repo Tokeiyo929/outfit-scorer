@@ -54,40 +54,6 @@ struct PersonPicker: View {
     }
 }
 
-struct InspirationPicker: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var adding = false
-    @State private var deletion: Idea?
-    @State private var notice: Notice?
-    let room: FittingRoom
-
-    var body: some View {
-        IdeaGrid(library: room.library, add: { adding = true }) { idea in
-            if let url = idea.photoUrl {
-                SelectionTile(url: url, title: idea.caption, selected: room.idea?.id == idea.id) {
-                    room.choose(idea)
-                    dismiss()
-                }
-                .contextMenu {
-                    Button("删除灵感", systemImage: "trash", role: .destructive) { deletion = idea }
-                        .disabled(!room.canRemoveIdea(idea))
-                }
-            }
-        }
-        .navigationTitle("选择灵感").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) { CloseButton() }
-            ToolbarItem(placement: .primaryAction) {
-                Button("新收藏", systemImage: "plus") { adding = true }
-            }
-        }
-        .navigationDestination(isPresented: $adding) {
-            IdeaEditor(selectAfterSaving: true, onSaved: { room.compose(); dismiss() })
-        }
-        .ideaDeletion(room: room, target: $deletion, notice: $notice)
-    }
-}
-
 private struct SelectionTile: View {
     let url: URL
     let title: String
@@ -116,20 +82,23 @@ private struct SelectionTile: View {
 }
 
 struct FittingHistory: View {
-    @Environment(\.dismiss) private var dismiss
+    @State private var showingResult = false
     @State private var deletion: Key?
     @State private var notice: Notice?
     let room: FittingRoom
 
     var body: some View {
         List {
+            if room.operation == .generate {
+                ProgressView("正在生成试穿效果…")
+            }
             if let error = room.historyError {
                 LoadError(message: error) { await room.loadHistory() }
             }
             ForEach(room.history) { row in
                 Button {
                     room.open(row)
-                    dismiss()
+                    showingResult = room.result != nil
                 } label: {
                     HStack(spacing: 14) {
                         RemotePhoto(url: row.photoUrl, fit: true).frame(width: 80, height: 104)
@@ -156,7 +125,7 @@ struct FittingHistory: View {
             }
         }
         .overlay {
-            if room.history.isEmpty && room.historyError == nil {
+            if room.history.isEmpty && room.historyError == nil && room.operation != .generate {
                 if room.loadingHistory { ProgressView() }
                 else { ContentUnavailableView("还没有试穿记录", systemImage: "clock") }
             }
@@ -164,6 +133,9 @@ struct FittingHistory: View {
         .navigationTitle("试穿记录").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton().disabled(room.deletingID != nil) } }
         .interactiveDismissDisabled(room.deletingID != nil)
+        .sheet(isPresented: $showingResult) {
+            NavigationStack { FittingView(historyOnly: true) }
+        }
         .fittingDeletion(room: room, target: $deletion, notice: $notice)
         .task { await room.loadHistory() }
         .refreshable { await room.loadHistory() }

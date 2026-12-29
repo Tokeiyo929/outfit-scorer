@@ -360,16 +360,22 @@ final class FixtureProtocol: URLProtocol {
         try await Task.sleep(for: .seconds(4))
         try await shot("ideas") { !s.ideas.items.isEmpty }
         s.tryOn(s.ideas.items[0])
-        try await shot("fitting") { !s.fitting.history.isEmpty && s.fitting.person != nil }
-        for sheet in [FittingRoom.PickerSheet.person, .idea, .history] {
-            s.fitting.picker = sheet
-            try await shot("picker-" + sheet.rawValue)
-            s.fitting.picker = nil
-            try await Task.sleep(for: .seconds(1))
+        try await shot("fitting") {
+            s.tab == .ideas && s.showingFitting && s.fitting.idea?.id == s.ideas.items.first?.id && s.fitting.person != nil
         }
+        s.fitting.selectingPerson = true
+        try await shot("picker-person")
+        s.fitting.selectingPerson = false
+        try await Task.sleep(for: .seconds(1))
         guard let request = s.fitting.prepare() else { throw Problem("missing input") }
         await s.fitting.generate(request)
         try await shot("result") { s.fitting.result != nil }
+        s.showingFitting = false
+        try await Task.sleep(for: .seconds(1))
+        s.showingFittingHistory = true
+        try await shot("picker-history") { !s.fitting.history.isEmpty }
+        s.showingFittingHistory = false
+        try await Task.sleep(for: .seconds(1))
         s.tab = .score
         try await shot("home") { s.summary != nil && s.items.count == 3 }
         s.showingSuggestions = true

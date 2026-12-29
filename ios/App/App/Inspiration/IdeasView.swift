@@ -60,9 +60,15 @@ struct IdeasView: View {
                 } label: { Label("账户", systemImage: "person.crop.circle") }
                 .disabled(account.busy)
             }
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { store.showingFittingHistory = true } label: {
+                    HStack(spacing: 5) {
+                        if store.fitting.operation == .generate { ProgressView().controlSize(.small) }
+                        Text("试穿记录")
+                    }
+                }
                 Button { store.addIdea = true } label: {
-                    Label("收藏灵感", systemImage: "plus").labelStyle(.titleAndIcon)
+                    Label("收藏灵感", systemImage: "plus").labelStyle(.iconOnly)
                 }
             }
         }

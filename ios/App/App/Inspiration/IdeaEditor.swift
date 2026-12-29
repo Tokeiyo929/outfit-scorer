@@ -3,8 +3,6 @@ import SwiftUI
 struct IdeaEditor: View {
     @Environment(Store.self) private var store
     @Environment(\.dismiss) private var dismiss
-    var selectAfterSaving = false
-    var onSaved: (() -> Void)?
     @State private var photo: UIImage?
     @State private var note = ""
     @State private var busy = false
@@ -38,10 +36,10 @@ struct IdeaEditor: View {
         .navigationTitle("收藏灵感").navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                if !selectAfterSaving { CloseButton() }
+                CloseButton()
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(selectAfterSaving ? "收藏并选用" : "收藏") { Task { await save() } }
+                Button("收藏") { Task { await save() } }
                     .disabled(photo == nil || busy)
             }
         }
@@ -54,8 +52,8 @@ struct IdeaEditor: View {
         busy = true
         defer { busy = false }
         do {
-            try await store.ideas.add(photo, note: note, select: selectAfterSaving)
-            if let onSaved { onSaved() } else { dismiss() }
+            try await store.ideas.add(photo, note: note)
+            dismiss()
         } catch { notice = Notice(error.localizedDescription) }
     }
 }

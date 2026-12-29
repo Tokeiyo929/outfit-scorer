@@ -2,7 +2,8 @@ import SwiftUI
 
 struct FittingView: View {
     @Environment(Store.self) private var store
-    @State private var pending: TryOnRequest?
+    @Environment(\.dismiss) private var dismiss
+    var historyOnly = false
     @State private var confirmingDefault = false
     @State private var notice: Notice?
     @State private var deletion: Key?
@@ -15,23 +16,24 @@ struct FittingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if let result = room.result {
-                    FittingResultView(result: result, saving: $savingResult,
-                                      next: { room.picker = .idea }, back: { room.compose() })
+                    FittingResultView(result: result, saving: $savingResult)
                         .disabled(room.busy)
-                } else {
+                } else if !historyOnly {
                     composer
                 }
-                recentSection
             }
             .frame(maxWidth: 690)
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
             .frame(maxWidth: .infinity)
         }
         .id(room.result?.id)
-        .navigationTitle(room.result == nil ? "试衣" : "试穿效果")
-        .navigationBarTitleDisplayMode(room.result == nil ? .large : .inline)
+        .navigationTitle(room.result == nil ? "试穿这套" : "试穿效果")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .cancellationAction) {
+                CloseButton().disabled(room.deletingID != nil || savingResult)
+            }
+            ToolbarItem(placement: .primaryAction) {
                 if room.deletingID != nil {
                     ProgressView().accessibilityLabel("正在删除试穿记录")
                 } else if let result = room.result {
@@ -40,37 +42,17 @@ struct FittingView: View {
                     }.disabled(room.busy || savingResult)
                 }
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button { room.picker = .history } label: {
-                    Label("试穿记录", systemImage: "clock.arrow.circlepath").labelStyle(.titleAndIcon)
-                }.disabled(room.deletingID != nil || savingResult)
-            }
         }
-        .task(id: store.version) { await room.loadPhotos(version: store.version) }
-        .task { await room.loadHistory() }
-        .refreshable {
-            guard !room.busy else { return }
-            await room.loadPhotos(version: store.version, force: true)
-            await room.loadHistory()
+        .interactiveDismissDisabled(room.deletingID != nil || savingResult)
+        .onChange(of: room.result?.id) { before, after in
+            if before != nil && after == nil { dismiss() }
         }
-        .sheet(item: $fitting.picker) { target in
-            NavigationStack {
-                switch target {
-                case .person: PersonPicker(room: room)
-                case .idea: InspirationPicker(room: room)
-                case .history: FittingHistory(room: room)
-                }
-            }
+        .task(id: store.version) {
+            if !historyOnly { await room.loadPhotos(version: store.version) }
         }
-        .confirmationDialog("生成一次试穿效果？",
-            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-            titleVisibility: .visible, presenting: pending) { input in
-                Button("确认生成") { Task { await room.generate(input) } }
-                Button("取消", role: .cancel) {}
-            } message: { input in
-                Text("请确认左边是你本人。两张照片会通过中转服务发送给 GPT Image 2，结果将保存在共享试穿记录中。"
-                     + (input.person.isUpload ? "新照片也会设为共享默认身材照。" : ""))
-            }
+        .sheet(isPresented: $fitting.selectingPerson) {
+            NavigationStack { PersonPicker(room: room) }
+        }
         .fittingDeletion(room: room, target: $deletion, notice: $notice)
     }
 
@@ -79,14 +61,17 @@ struct FittingView: View {
             HStack(alignment: .top, spacing: 12) {
                 PhotoSlot(title: personTitle, icon: "person.crop.rectangle",
                           empty: "选全身照", loading: room.loadingPhotos && room.person == nil,
-                          person: room.person, url: room.person?.remoteURL) { room.picker = .person }
-                PhotoSlot(title: "灵感穿搭", icon: "heart", empty: "选灵感图",
-                          url: room.idea?.photoUrl) { room.picker = .idea }
+                          person: room.person, url: room.person?.remoteURL) { room.selectingPerson = true }
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("灵感穿搭", systemImage: "heart").font(.headline)
+                    RemotePhoto(url: room.idea?.photoUrl, fit: true)
+                        .aspectRatio(0.70, contentMode: .fit)
+                }
             }.disabled(room.busy)
             if room.person?.isUpload == true {
                 HStack {
                     Button("设为默认身材照") { confirmingDefault = true }
-                        .confirmationDialog("设为共享默认照？其他使用者也能看到并使用这张照片。",
+                        .confirmationDialog("设为默认身材照？",
                                             isPresented: $confirmingDefault, titleVisibility: .visible) {
                             Button("上传并设为默认照") { Task { await saveDefault() } }
                         }
@@ -103,68 +88,36 @@ struct FittingView: View {
             if let operation = room.operation {
                 VStack(spacing: 12) {
                     ProgressView().progressViewStyle(.linear)
-                    Text(operation == .generate ? "GPT Image 2 正在试穿，切换页面也会继续" : "正在保存身材照…")
+                    Text(operation == .generate ? "正在生成，关闭后可在试穿记录中查看" : "正在保存身材照…")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {
-                Button {
-                    if room.idea == nil { room.picker = .idea }
-                    else if room.person == nil { room.picker = .person }
-                    else { pending = room.prepare() }
-                } label: {
-                    Label(actionTitle, systemImage: room.person == nil || room.idea == nil ? "plus" : "sparkles")
-                        .frame(maxWidth: .infinity).font(.headline).padding(.vertical, 3)
+                if room.person == nil {
+                    Button("选择本人照片") { room.selectingPerson = true }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Text("确认后，两张照片将通过中转服务发送给 GPT Image 2，生成图会保存到试穿记录。"
+                         + (room.person?.isUpload == true ? "新照片也会设为默认身材照。" : ""))
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button {
+                        if let request = room.prepare() { Task { await room.generate(request) } }
+                    } label: {
+                        Label("确认试穿", systemImage: "sparkles")
+                            .frame(maxWidth: .infinity).font(.headline).padding(.vertical, 3)
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(room.busy || room.idea?.photoUrl == nil)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large).disabled(room.busy)
-                Text(room.person?.isUpload == true
-                     ? "生成时，新照片会成为共享默认身材照。"
-                     : "正面站立、从头到脚入镜，试穿比例更自然。")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center).frame(maxWidth: .infinity)
             }
         }
     }
 
     private var personTitle: String {
         switch room.person {
-        case .saved: return "共享默认照"
+        case .saved: return "默认身材照"
         case .history: return "历史穿搭照"
         case .upload, nil: return "我的照片"
-        }
-    }
-
-    private var actionTitle: String {
-        if room.idea == nil { return "选择想试的穿搭" }
-        if room.person == nil { return "选择我的照片" }
-        return "生成试穿效果"
-    }
-
-    @ViewBuilder private var recentSection: some View {
-        let successes = room.history.filter { $0.status == "done" && $0.photoUrl != nil }
-        if let error = room.historyError {
-            LoadError(message: error) { await room.loadHistory() }
-        }
-        if !successes.isEmpty {
-            Divider()
-            VStack(spacing: 14) {
-                HStack {
-                    Text("最近试穿").font(.title3.bold())
-                    Spacer()
-                }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
-                    ForEach(successes.prefix(6)) { row in
-                        Button { room.open(row) } label: {
-                            RemotePhoto(url: row.photoUrl).aspectRatio(0.75, contentMode: .fit)
-                        }.buttonStyle(.plain).accessibilityLabel(row.title)
-                        .contextMenu {
-                            Button("删除试穿记录", systemImage: "trash", role: .destructive) {
-                                deletion = row.id
-                            }
-                        }
-                        .disabled(room.busy || savingResult)
-                    }
-                }
-            }
         }
     }
 

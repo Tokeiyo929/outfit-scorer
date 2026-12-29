@@ -4,8 +4,6 @@ import Photos
 struct FittingResultView: View {
     let result: FittingResult
     @Binding var saving: Bool
-    let next: () -> Void
-    let back: () -> Void
 
     @Environment(Store.self) private var store
     @State private var comparison = Comparison.result
@@ -35,16 +33,11 @@ struct FittingResultView: View {
                     }
             }
             .buttonStyle(.plain).accessibilityLabel("放大" + comparison.rawValue)
-            HStack(spacing: 12) {
-                Button { Task { await save() } } label: {
-                    if saving { ProgressView().frame(maxWidth: .infinity) }
-                    else { Label("保存效果", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
-                }.buttonStyle(.bordered)
-                Button(action: next) {
-                    Label("再试一套", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
-                }.buttonStyle(.borderedProminent).disabled(store.fitting.busy)
-            }.controlSize(.large).disabled(saving)
-            Button("返回试衣", action: back).disabled(saving)
+            Button { Task { await save() } } label: {
+                if saving { ProgressView().frame(maxWidth: .infinity) }
+                else { Label("保存效果", systemImage: "square.and.arrow.down").frame(maxWidth: .infinity) }
+            }
+            .buttonStyle(.borderedProminent).controlSize(.large).disabled(saving)
         }
         .onChange(of: result.ideaDeleted) { _, deleted in
             if deleted && comparison == .idea { comparison = .result }
