@@ -78,7 +78,7 @@ test.before(async () => {
     if (url === "https://relay.tuqingyu.xyz/v1/images/edits") {
       const form = options.body;
       assert.equal(options.method, "POST");
-      assert.equal(options.redirect, "error");
+      assert.equal(options.redirect, "manual");
       assert.deepEqual(options.headers, { Authorization: "Bearer " + env.TRYON_IMAGE_KEY });
       assert.equal(form.get("model"), "gpt-image-2");
       assert.equal(form.get("n"), "1");
@@ -96,6 +96,7 @@ test.before(async () => {
     }
     assert.notEqual(options.headers?.Authorization, "Bearer " + env.TRYON_IMAGE_KEY);
     if (!options.method && !options.headers?.Range) {
+      assert.equal(options.redirect, "manual");
       assert.equal(new URL(url).hostname, "test.cos.local.myqcloud.com");
       return new Response(Buffer.concat([Buffer.from([255,216,255]), Buffer.from(new URL(url).pathname)]));
     }

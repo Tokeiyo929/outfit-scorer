@@ -14,7 +14,8 @@ export class FittingError extends Error {}
 
 async function inputPhoto(env, key) {
   const url = await cosSignedUrl(env, key);
-  const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15000) });
+  // workerd 只接受 manual 或 follow。manual 让 3xx 进入下方失败分支。
+  const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15000) });
   const max = CONFIG.image.max_upload_bytes;
   if (!response.ok || Number(response.headers.get("content-length")) > max) {
     await response.body?.cancel();
@@ -34,7 +35,13 @@ function isPng(bytes) {
 }
 
 export async function generateFitting(env, personKey, ideaKey) {
-  const photos = await Promise.all([inputPhoto(env, personKey), inputPhoto(env, ideaKey)]);
+  let photos;
+  try {
+    photos = await Promise.all([inputPhoto(env, personKey), inputPhoto(env, ideaKey)]);
+  } catch (error) {
+    if (error instanceof FittingError) throw error;
+    throw new FittingError("读取试穿原图失败，请刷新后再试");
+  }
   const form = new FormData();
   form.set("model", "gpt-image-2");
   form.set("prompt", prompt);
@@ -50,13 +57,15 @@ export async function generateFitting(env, personKey, ideaKey) {
   // 禁止重定向和自动重试。不要将提供方响应、错误文本或请求头写入日志。
   const res = await fetch(endpoint, {
     method: "POST", headers: { Authorization: "Bearer " + env.TRYON_IMAGE_KEY },
-    body: form, redirect: "error", signal: AbortSignal.timeout(100000),
+    body: form, redirect: "manual", signal: AbortSignal.timeout(100000),
   });
   if (!res.ok || Number(res.headers.get("content-length")) > 24 * 1024 * 1024) {
     await res.body?.cancel();
+    if (res.ok) throw new FittingError("试穿图片超出大小限制");
     if (res.status === 429) throw new FittingError("试穿服务繁忙，请稍后再试");
     if (res.status === 400 || res.status === 422) throw new FittingError("未能生成试穿图，请换一组清晰的穿搭照片");
-    throw new FittingError("试穿服务暂时不可用，请稍后再试");
+    if (res.status === 401 || res.status === 403) throw new FittingError("生图服务授权失败，请联系管理员");
+    throw new FittingError("生图服务未能返回结果（" + res.status + "），请稍后再试");
   }
   const encoded = (await res.json()).data?.[0]?.b64_json;
   if (typeof encoded !== "string" || encoded.length > 22 * 1024 * 1024) {

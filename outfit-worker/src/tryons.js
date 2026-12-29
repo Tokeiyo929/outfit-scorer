@@ -75,18 +75,22 @@ async function tryonCreate(env, body) {
     RETURNING id, created_at`;
   const id = rows[0].id;
 
+  let stage = "generate";
   try {
     const img = await generateFitting(env, personKey, idea.photo_key);
+    stage = "save";
     const key = await storePhoto(env, img);
+    const photoUrl = await cosSignedUrl(env, key);
     await sql`UPDATE outfit_tryons SET status = 'done', result_key = ${key}, error = '' WHERE id = ${id}`;
     return json({
       ok: true, id, created_at: rows[0].created_at, status: "done",
-      photo_url: await cosSignedUrl(env, key),
+      photo_url: photoUrl,
     });
   } catch (e) {
-    const msg = e instanceof FittingError ? e.message :
+    const msg = stage === "save" ? "试穿图已生成，但保存失败，请先检查试穿记录" :
+      e instanceof FittingError ? e.message :
       e?.name === "TimeoutError" || e?.name === "AbortError" ? "试穿请求超时，请稍后查看试穿记录" :
-      "试穿服务暂时不可用，请稍后再试";
+      "生图服务连接异常，请稍后查看试穿记录";
     await sql`UPDATE outfit_tryons SET status = 'failed', error = ${msg} WHERE id = ${id}`.catch(() => {});
     return json({ error: msg, id, status: "failed" }, 502);
   }

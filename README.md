@@ -47,11 +47,11 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sd
 
 Worker 只提供 JSON API，不托管网页。灵感和试衣接口分别使用 `/api/inspirations` 和 `/api/tryons`。穿搭和单品接口分别使用 `/api/records` 和 `/api/items`。打分页从 `/api/records?summary=1` 读取最近三套穿搭和 `today_count`。服务拒绝带 `Origin` 头的请求，未开启跨域访问。此限制不能替代身份验证。
 
-使用 Node.js 22 或更高版本。数据库回归使用 PGlite，登录、COS 与生图服务由测试替身提供。后端工作流只做测试与打包检查。
+使用 Node.js 22 或更高版本。数据库回归使用 PGlite，登录、COS 与生图服务由测试替身提供。试穿测试还通过 Miniflare 在 workerd 中验证读取照片、双图编辑、存图及拒绝跳转。后端工作流只做测试与打包检查。
 
 ```sh
 npm --prefix outfit-worker ci
-node --test outfit-worker/test/worker.test.js
+npm --prefix outfit-worker test
 npm --prefix outfit-worker run deploy -- --dry-run
 ```
 

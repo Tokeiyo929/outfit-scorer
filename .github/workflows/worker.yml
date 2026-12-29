@@ -16,5 +16,5 @@ jobs:
         with:
           node-version: 22
       - run: npm --prefix outfit-worker ci
-      - run: node --test outfit-worker/test/worker.test.js
+      - run: npm --prefix outfit-worker test
       - run: npm --prefix outfit-worker run deploy -- --dry-run
