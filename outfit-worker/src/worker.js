@@ -3,13 +3,13 @@ import { listRecords, saveRecord, updateRecord, deleteRecord } from "./records.j
 import { listItems, saveItem, directItem, updateItem, deleteItem } from "./items.js";
 import { listInspirations, saveInspiration, deleteInspiration } from "./inspirations.js";
 import { getStats } from "./stats.js";
-import { listTryons, tryonGet, tryonCreate, personGet, personPut } from "./tryons.js";
+import { listTryons, tryonGet, tryonCreate, tryonDelete, personGet, personPut } from "./tryons.js";
 
 const collections = {
   records: { list: listRecords, create: saveRecord, update: updateRecord, remove: deleteRecord },
   items: { list: listItems, create: saveItem, update: updateItem, remove: deleteItem },
   inspirations: { list: listInspirations, create: saveInspiration, remove: deleteInspiration },
-  tryons: { list: listTryons, create: tryonCreate, get: tryonGet },
+  tryons: { list: listTryons, create: tryonCreate, get: tryonGet, remove: tryonDelete },
 };
 
 export default {

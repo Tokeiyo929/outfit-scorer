@@ -1,6 +1,6 @@
 import { database } from "./database.js";
 import { json, pagination } from "./http.js";
-import { cosSignedUrl, parsePhoto, storePhoto } from "./photos.js";
+import { cosDeleteObject, cosSignedUrl, parsePhoto, storePhoto } from "./photos.js";
 
 /* ---------------- AI 试穿（阿里云 Aidge 电商经营助手 AiTryOn，同步接口） ---------------- */
 const AIDGE_HOST = "https://aidge.cn-beijing.aliyuncs.com";
@@ -228,6 +228,32 @@ async function tryonGet(env, id) {
   return json(await signTryon(env, row));
 }
 
+async function tryonDelete(env, id) {
+  const sql = await database(env);
+  // 结果图生成后不再换图。只清理没有被其他记录或原图引用的对象，清理失败时保留记录供重试。
+  const [row] = await sql`SELECT t.status, t.result_key,
+    (t.result_key <> ''
+      AND NOT EXISTS (SELECT 1 FROM outfit_tryons x WHERE x.person_key = t.result_key
+        OR (x.id <> t.id AND x.result_key = t.result_key))
+      AND NOT EXISTS (SELECT 1 FROM outfit_meta WHERE k = 'person_photo_key' AND v = t.result_key)
+      AND NOT EXISTS (SELECT 1 FROM outfits WHERE photo_key = t.result_key)
+      AND NOT EXISTS (SELECT 1 FROM outfit_inspirations WHERE photo_key = t.result_key)
+      AND NOT EXISTS (SELECT 1 FROM garments WHERE photo_key = t.result_key)
+    ) AS owns_photo
+    FROM outfit_tryons t WHERE t.id = ${id}`;
+  // 另一台设备已删除，或上次删除回执丢失。
+  if (!row) return json({ ok: true });
+  if (!["done", "failed"].includes(row.status)) {
+    return json({ error: "试穿仍在生成，请稍后刷新再删除" }, 409);
+  }
+  if (row.owns_photo && !await cosDeleteObject(env, row.result_key)) {
+    return json({ error: "未能删除试穿效果图，请稍后重试" }, 502);
+  }
+  await sql`DELETE FROM outfit_tryons WHERE id = ${id} AND status IN ('done', 'failed')
+    AND result_key = ${row.result_key}`;
+  return json({ ok: true });
+}
+
 async function listTryons(env, url) {
   const { limit } = pagination(url, 50);
   const sql = await database(env);
@@ -267,4 +293,4 @@ async function personPut(env, body) {
   return json({ ok: true, photo_url: await cosSignedUrl(env, key) });
 }
 
-export { listTryons, tryonGet, tryonCreate, personGet, personPut };
+export { listTryons, tryonGet, tryonCreate, tryonDelete, personGet, personPut };

@@ -49,6 +49,7 @@ struct TryOnRequest: Identifiable {
 }
 
 struct FittingResult {
+    let id: Key
     let url: URL
     let request: TryOnRequest?
 }
@@ -81,7 +82,8 @@ final class FittingRoom {
     private(set) var operation: Operation?
     private(set) var result: FittingResult?
     private(set) var failure: String?
-    var busy: Bool { operation != nil }
+    private(set) var deletingID: Key?
+    var busy: Bool { operation != nil || deletingID != nil }
     var idea: Idea? { library.choice }
     var person: PersonPhoto? {
         if let overridePhoto { return overridePhoto }
@@ -113,8 +115,7 @@ final class FittingRoom {
 
     func open(_ row: Fitting) {
         guard !busy, let url = row.photoUrl else { return }
-        let matchesLast = lastGeneration.map { API.photoKey($0.url) == API.photoKey(url) } ?? false
-        result = FittingResult(url: url, request: matchesLast ? lastGeneration?.request : nil)
+        result = FittingResult(id: row.id, url: url, request: lastGeneration?.id == row.id ? lastGeneration?.request : nil)
         failure = nil
     }
 
@@ -177,6 +178,24 @@ final class FittingRoom {
         }
     }
 
+    func remove(_ id: Key) async throws {
+        guard !busy else { throw Problem("请等当前操作完成后再删除") }
+        deletingID = id
+        defer { deletingID = nil }
+        try await api.write("tryons/\(id)", "DELETE")
+
+        // 删除前发起的刷新可能还在路上，不能让旧列表恢复已删除的记录。
+        historyTicket += 1
+        loadingHistory = false
+        let photo = history.first { $0.id == id }?.photoUrl
+            ?? (result?.id == id ? result?.url : nil)
+            ?? (lastGeneration?.id == id ? lastGeneration?.url : nil)
+        history.removeAll { $0.id == id }
+        if result?.id == id { compose() }
+        if lastGeneration?.id == id { lastGeneration = nil }
+        if let photo { PhotoCache.shared.remove(photo) }
+    }
+
     func prepare() -> TryOnRequest? {
         guard !busy, let idea, idea.photoUrl != nil, let person else { return nil }
         return TryOnRequest(person: person, idea: idea)
@@ -194,8 +213,8 @@ final class FittingRoom {
         failure = nil
         do {
             let receipt = try await api.write("tryons", "POST", request.payload())
-            guard let url = receipt.photoUrl else { throw Problem("未收到图片，请刷新试穿记录") }
-            result = FittingResult(url: url, request: request)
+            guard let id = receipt.id, let url = receipt.photoUrl else { throw Problem("未收到图片，请刷新试穿记录") }
+            result = FittingResult(id: id, url: url, request: request)
             lastGeneration = result
             if request.person.isUpload {
                 portraitsLoaded = nil

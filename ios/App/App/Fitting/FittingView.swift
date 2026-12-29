@@ -5,6 +5,8 @@ struct FittingView: View {
     @State private var pending: TryOnRequest?
     @State private var confirmingDefault = false
     @State private var notice: Notice?
+    @State private var deletion: Key?
+    @State private var savingResult = false
 
     private var room: FittingRoom { store.fitting }
 
@@ -13,7 +15,9 @@ struct FittingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 if let result = room.result {
-                    FittingResultView(result: result, next: { room.picker = .idea }, back: { room.compose() })
+                    FittingResultView(result: result, saving: $savingResult,
+                                      next: { room.picker = .idea }, back: { room.compose() })
+                        .disabled(room.busy)
                 } else {
                     composer
                 }
@@ -23,14 +27,23 @@ struct FittingView: View {
             .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 28)
             .frame(maxWidth: .infinity)
         }
-        .id(room.result?.url)
+        .id(room.result?.id)
         .navigationTitle(room.result == nil ? "试衣" : "试穿效果")
         .navigationBarTitleDisplayMode(room.result == nil ? .large : .inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                if room.deletingID != nil {
+                    ProgressView().accessibilityLabel("正在删除试穿记录")
+                } else if let result = room.result {
+                    Button("删除试穿记录", systemImage: "trash", role: .destructive) {
+                        deletion = result.id
+                    }.disabled(room.busy || savingResult)
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { room.picker = .history } label: {
                     Label("试穿记录", systemImage: "clock.arrow.circlepath").labelStyle(.titleAndIcon)
-                }
+                }.disabled(room.deletingID != nil || savingResult)
             }
         }
         .task(id: store.version) { await room.loadPhotos(version: store.version) }
@@ -58,7 +71,7 @@ struct FittingView: View {
                 Text("请确认左边是你本人。两张照片会发送给阿里云 Aidge，结果将保存在共享试穿记录中。"
                      + (input.person.isUpload ? "新照片也会设为共享默认身材照。" : ""))
             }
-        .notice($notice)
+        .fittingDeletion(room: room, target: $deletion, notice: $notice)
     }
 
     private var composer: some View {
@@ -87,10 +100,10 @@ struct FittingView: View {
             if let error = room.failure {
                 Label(error, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary)
             }
-            if room.busy {
+            if let operation = room.operation {
                 VStack(spacing: 12) {
                     ProgressView().progressViewStyle(.linear)
-                    Text(room.operation == .generate ? "正在生成，切换页面也会继续" : "正在保存身材照…")
+                    Text(operation == .generate ? "正在生成，切换页面也会继续" : "正在保存身材照…")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {
@@ -102,7 +115,7 @@ struct FittingView: View {
                     Label(actionTitle, systemImage: room.person == nil || room.idea == nil ? "plus" : "sparkles")
                         .frame(maxWidth: .infinity).font(.headline).padding(.vertical, 3)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .buttonStyle(.borderedProminent).controlSize(.large).disabled(room.busy)
                 Text(room.person?.isUpload == true
                      ? "生成时，新照片会成为共享默认身材照。"
                      : "正面站立、从头到脚入镜，试穿比例更自然。")
@@ -142,7 +155,13 @@ struct FittingView: View {
                     ForEach(successes.prefix(6)) { row in
                         Button { room.open(row) } label: {
                             RemotePhoto(url: row.photoUrl).aspectRatio(0.75, contentMode: .fit)
-                        }.buttonStyle(.plain).accessibilityLabel(row.title).disabled(room.busy)
+                        }.buttonStyle(.plain).accessibilityLabel(row.title)
+                        .contextMenu {
+                            Button("删除试穿记录", systemImage: "trash", role: .destructive) {
+                                deletion = row.id
+                            }
+                        }
+                        .disabled(room.busy || savingResult)
                     }
                 }
             }
@@ -154,6 +173,26 @@ struct FittingView: View {
             try await room.saveDefault()
             notice = Notice("已设为默认身材照")
         } catch { notice = Notice(error.localizedDescription) }
+    }
+}
+
+extension View {
+    func fittingDeletion(room: FittingRoom, target: Binding<Key?>, notice: Binding<Notice?>) -> some View {
+        alert("删除这条试穿记录？", isPresented: Binding(
+            get: { target.wrappedValue != nil },
+            set: { if !$0 { target.wrappedValue = nil } }
+        ), presenting: target.wrappedValue) { id in
+            Button("删除", role: .destructive) {
+                Task {
+                    do { try await room.remove(id) }
+                    catch { notice.wrappedValue = Notice(error.localizedDescription) }
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: { _ in
+            Text("这条记录和生成图会从共享试穿记录中永久删除。身材照、灵感图和已存到相册的照片都会保留。")
+        }
+        .notice(notice)
     }
 }
 

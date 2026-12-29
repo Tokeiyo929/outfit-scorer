@@ -148,6 +148,11 @@ final class FixtureProtocol: URLProtocol {
             ]]
         case ("POST", "/api/tryons"):
             json = ["ok":true, "id":"92", "photo_url":Self.photo+"/result"]
+        case ("DELETE", "/api/tryons/92"), ("DELETE", "/api/tryons/88"), ("DELETE", "/api/tryons/91"):
+            json = ["ok":true]
+        case ("DELETE", "/api/tryons/90"):
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
         case ("PUT", "/api/tryons/person"):
             json = ["ok":true, "photo_url":Self.photo+"/default"]
         case ("POST", "/api/records"): json = ["ok":true, "id":"40"]
@@ -253,8 +258,25 @@ final class FixtureProtocol: URLProtocol {
         await room.generate(pair)
         guard room.result?.request?.id == pair.id, room.history.count == 4,
               room.result?.url.path == "/photo/result", !room.busy else { throw Problem("generate") }
+        guard let generated = room.result, generated.id.value == 92 else { throw Problem("result id") }
+        try await room.remove(room.history[3].id)
+        guard room.history.count == 3, room.result?.id == generated.id else { throw Problem("remove failed row") }
+        PhotoCache.shared.remember(FixtureProtocol.image("/photo"), for: generated.url)
+        try await room.remove(generated.id)
+        guard room.result == nil, room.history.count == 3, room.prepare()?.idea.id == pair.idea.id,
+              room.person?.matches(pair.person) == true, PhotoCache.shared.cached(generated.url) == nil else {
+            throw Problem("remove generated photo")
+        }
+        room.open(room.history[1])
+        do {
+            try await room.remove(room.history[1].id)
+            throw Problem("unexpected deletion success")
+        } catch is URLError {}
+        guard room.history.count == 3, room.result?.id.value == 90, !room.busy else { throw Problem("delete offline") }
         room.open(room.history[0])
         guard room.result?.request == nil else { throw Problem("unrelated comparison") }
+        try await room.remove(room.history[0].id)
+        guard room.result == nil, room.history.map({ $0.id.value }) == [90, 89] else { throw Problem("remove open history") }
         room.choose(library.items[1])
         guard room.person?.matches(pair.person) == true, room.result == nil else { throw Problem("change outfit") }
         room.choose(library.items[0])

@@ -110,6 +110,8 @@ private struct SelectionTile: View {
 
 struct FittingHistory: View {
     @Environment(\.dismiss) private var dismiss
+    @State private var deletion: Key?
+    @State private var notice: Notice?
     let room: FittingRoom
 
     var body: some View {
@@ -134,10 +136,16 @@ struct FittingHistory: View {
                             }
                         }
                         Spacer()
-                        if row.photoUrl != nil { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
+                        if room.deletingID == row.id { ProgressView() }
+                        else if row.photoUrl != nil { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
                     }.contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).disabled(row.photoUrl == nil || room.busy)
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                    if !room.busy && (row.status == "done" || row.status == "failed") {
+                        Button("删除", systemImage: "trash") { deletion = row.id }.tint(.red)
+                    }
+                }
             }
         }
         .overlay {
@@ -147,7 +155,9 @@ struct FittingHistory: View {
             }
         }
         .navigationTitle("试穿记录").navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton() } }
+        .toolbar { ToolbarItem(placement: .cancellationAction) { CloseButton().disabled(room.deletingID != nil) } }
+        .interactiveDismissDisabled(room.deletingID != nil)
+        .fittingDeletion(room: room, target: $deletion, notice: $notice)
         .task { await room.loadHistory() }
         .refreshable { await room.loadHistory() }
     }

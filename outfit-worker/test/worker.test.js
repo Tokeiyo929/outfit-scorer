@@ -17,6 +17,7 @@ const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==";
 let defaultHeader;
 let generationError;
 let uploaded;
+let failPhotoDelete;
 
 // 保留 Neon 的实际 SQL 构造、参数编码和响应解析，仅把 HTTP 传输接到内存 PostgreSQL。
 async function execute(conn, { query, params }) {
@@ -64,6 +65,7 @@ test.before(async () => {
       return new Response(uploaded.header, { status: 206, headers: { "Content-Range": "bytes 0-2/" + uploaded.size } });
     }
     storage.push([options.method, new URL(url).pathname]);
+    if (options.method === "DELETE" && failPhotoDelete) return new Response(null, { status: 503 });
     return new Response(null, { status: 200 });
   });
 });
@@ -77,6 +79,7 @@ test.beforeEach(async () => {
   defaultHeader = new Uint8Array([255, 216, 255, 224]);
   generationError = null;
   uploaded = null;
+  failPhotoDelete = false;
   requests.length = 0;
   storage.length = 0;
 });
@@ -363,6 +366,41 @@ test("灵感试穿不依赖衣橱，删除收藏后生成结果仍可查看，�
   const { items } = await call("tryons");
   assert.equal(items[0].id, record.id);
   assert.equal(items[1].title, "毛衣");
+});
+
+test("删除试穿仅清除选中的效果图，保留原照、灵感和同一组照片生成的其他结果", async () => {
+  env.AIDGE_ACCESS_KEY_ID = "test";
+  env.AIDGE_ACCESS_KEY_SECRET = "test";
+  const idea = await call("inspirations", "POST", { photo });
+  const saved = await call("tryons/person", "PUT", { photo });
+  const first = await call("tryons", "POST", reference(idea));
+  const second = await call("tryons", "POST", reference(idea));
+  const path = "tryons/" + first.id;
+  storage.length = 0;
+  failPhotoDelete = true;
+  await call(path, "DELETE", undefined, 502);
+  assert.equal((await call(path)).id, first.id);
+  failPhotoDelete = false;
+  storage.length = 0;
+  assert.ok((await call(path, "DELETE")).ok);
+  await call(path, "GET", undefined, 404);
+  assert.ok((await call(path, "DELETE")).ok);
+  assert.deepEqual(storage, [["DELETE", new URL(first.photo_url).pathname]]);
+  assert.deepEqual((await call("tryons")).items.map(r => r.id), [second.id]);
+  assert.equal(new URL((await call("tryons/person")).photo_url).pathname, new URL(saved.photo_url).pathname);
+  assert.equal((await call("inspirations")).inspirations[0].id, idea.id);
+  assert.equal(modelImages.length, 2);
+});
+
+test("生成中的记录不可删除，删除失败记录和共用图片的记录不清理对象", async () => {
+  await db.exec(`INSERT INTO outfit_tryons (status, result_key, person_key) VALUES
+    ('processing', '', ''), ('failed', '', ''),
+    ('done', 'outfit/shared.jpg', ''), ('done', 'outfit/shared.jpg', ''),
+    ('done', 'outfit/source.jpg', 'outfit/source.jpg')`);
+  await call("tryons/1", "DELETE", undefined, 409);
+  for (const id of [2, 3, 5]) await call("tryons/" + id, "DELETE");
+  assert.deepEqual((await call("tryons")).items.map(r => r.id), ["4", "1"]);
+  assert.deepEqual(storage, []);
 });
 
 test("损坏的默认照不参与预选，也不能提交到生成服务", async () => {

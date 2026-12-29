@@ -3,13 +3,13 @@ import Photos
 
 struct FittingResultView: View {
     let result: FittingResult
+    @Binding var saving: Bool
     let next: () -> Void
     let back: () -> Void
 
     @Environment(Store.self) private var store
     @State private var comparison = Comparison.result
     @State private var zooming = false
-    @State private var saving = false
     @State private var notice: Notice?
 
     private enum Comparison: String, CaseIterable {
