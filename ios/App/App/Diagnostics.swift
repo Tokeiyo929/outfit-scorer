@@ -2,6 +2,7 @@
 import UIKit
 
 final class FixtureProtocol: URLProtocol {
+    static let loginToken = String(repeating: "e", count: 64)
     static func session() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [FixtureProtocol.self]
@@ -81,7 +82,16 @@ final class FixtureProtocol: URLProtocol {
         let json: [String: Any]
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
         let summary = query?.first { $0.name == "summary" }?.value
+        let protectedPath = path.hasPrefix("/api/") && !["/api/auth/send", "/api/auth/verify"].contains(path)
+        let bearer = request.value(forHTTPHeaderField: "Authorization")
+        if (bearer == "Bearer " + Self.loginToken) != protectedPath {
+            client?.urlProtocol(self, didFailWithError: URLError(.userAuthenticationRequired))
+            return
+        }
         switch (request.httpMethod, path) {
+        case ("POST", "/api/auth/send"), ("GET", "/api/auth/session"), ("POST", "/api/auth/logout"):
+            json = ["ok":true]
+        case ("POST", "/api/auth/verify"): json = ["ok":true, "token":Self.loginToken]
         case ("GET", "/api/items"), ("POST", "/api/items/upload"), ("POST", "/api/items/complete"):
             if url.host == API.base.host {
                 client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
@@ -183,6 +193,19 @@ final class FixtureProtocol: URLProtocol {
     static var enabled: Bool { CommandLine.arguments.contains("-autoTest") || CommandLine.arguments.contains("-autoSmoke") }
     static let directory = FileManager.default.temporaryDirectory.appending(path: "diagnostics")
 
+    static func login(_ account: OwnerSession) async throws {
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if CommandLine.arguments.contains("-autoSmoke") {
+            try await wait("login foreground") { UIApplication.shared.applicationState == .active }
+            try await Task.sleep(for: .seconds(3))
+            try await shot("login")
+        }
+        guard await account.login(phone: "13000000000"),
+              await account.login(phone: "13000000000", code: "123456") else {
+            throw Problem("fixture login")
+        }
+    }
+
     static func run(_ store: Store) async {
         guard enabled else { return }
         do {
@@ -196,6 +219,7 @@ final class FixtureProtocol: URLProtocol {
     }
 
     private static func test(_ api: API) async throws {
+        _ = try await api.loginRequest("session")
         let cacheURL = "https://fixture.cos.test.myqcloud.com/outfit/\(UUID().uuidString).jpg?q-signature="
         let firstURL = URL(string: cacheURL + "first")!
         let rotated = URL(string: cacheURL + "rotated")!

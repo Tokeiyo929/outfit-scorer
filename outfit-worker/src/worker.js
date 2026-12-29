@@ -4,6 +4,7 @@ import { listItems, saveItem, directItem, updateItem, deleteItem } from "./items
 import { listInspirations, saveInspiration, deleteInspiration } from "./inspirations.js";
 import { getStats } from "./stats.js";
 import { listTryons, tryonGet, tryonCreate, tryonDelete, personGet, personPut } from "./tryons.js";
+import { authenticate } from "./auth.js";
 
 const collections = {
   records: { list: listRecords, create: saveRecord, update: updateRecord, remove: deleteRecord },
@@ -22,6 +23,9 @@ export default {
     if (method === "OPTIONS") return json({ error: "method not allowed" }, 405);
     try {
       if (path === "/api/health") return json({ ok: true, ts: Date.now() });
+      if (!path.startsWith("/api/")) return json({ error: "not found" }, 404);
+      const denial = await authenticate(request, env, path);
+      if (denial) return denial;
       if (path === "/api/stats" && method === "GET") return await getStats(env);
       if (method === "POST" && (path === "/api/items/upload" || path === "/api/items/complete")) {
         return await directItem(env, await request.json(), path === "/api/items/upload");
@@ -46,7 +50,7 @@ export default {
       return json({ error: "method not allowed" }, 405);
     } catch (error) {
       if (error instanceof SyntaxError) return json({ error: "请求数据格式错误" }, 400);
-      console.error("[outfit-worker]", path, error && error.message);
+      console.error("[outfit-worker] request failed");
       return json({ error: "服务异常，请稍后重试" }, 500);
     }
   },

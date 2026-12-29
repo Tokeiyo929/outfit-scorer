@@ -2,13 +2,20 @@ import SwiftUI
 
 @main
 struct OutfitApp: App {
-    @State private var store = Store()
+    @State private var account = OwnerSession()
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(store)
-                .tint(.indigo)
+            Group {
+                if let store = account.store {
+                    RootView().environment(store).id(ObjectIdentifier(store))
+                } else {
+                    LoginView()
+                }
+            }
+            .environment(account)
+            .tint(.indigo)
+            .task { await account.restore() }
         }
     }
 }
@@ -44,13 +51,7 @@ final class Store {
     var summary: Summary?
     private var generation = 0
 
-    init() {
-        #if DEBUG
-        let session: URLSession = Diagnostics.enabled ? FixtureProtocol.session() : .shared
-        #else
-        let session = URLSession.shared
-        #endif
-        let client = API(session: session)
+    init(client: API) {
         let library = IdeaLibrary(api: client)
         api = client
         ideas = library

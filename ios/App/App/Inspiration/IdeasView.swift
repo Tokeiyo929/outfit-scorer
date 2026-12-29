@@ -2,6 +2,8 @@ import SwiftUI
 
 struct IdeasView: View {
     @Environment(Store.self) private var store
+    @Environment(OwnerSession.self) private var account
+    @State private var signingOut = false
     @State private var preview: Idea?
     @State private var afterPreview: Action?
     @State private var deletion: Idea?
@@ -52,11 +54,23 @@ struct IdeasView: View {
         }
         .navigationTitle("灵感")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu {
+                    Button("退出登录", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                        signingOut = true
+                    }
+                } label: { Label("账户", systemImage: "person.crop.circle") }
+                .disabled(account.busy)
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button { store.addIdea = true } label: {
                     Label("收藏灵感", systemImage: "plus").labelStyle(.titleAndIcon)
                 }
             }
+        }
+        .confirmationDialog("退出穿搭登录？", isPresented: $signingOut, titleVisibility: .visible) {
+            Button("退出登录", role: .destructive) { Task { await account.logout() } }
+            Button("取消", role: .cancel) {}
         }
         .disabled(busy)
         .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }

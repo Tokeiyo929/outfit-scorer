@@ -11,6 +11,14 @@ struct Problem: LocalizedError {
 
 struct API {
     let session: URLSession
+    let token: String?
+    let expired: @Sendable () -> Void
+
+    init(session: URLSession, token: String? = nil, expired: @escaping @Sendable () -> Void = {}) {
+        self.session = session
+        self.token = token
+        self.expired = expired
+    }
     static let base = URL(string: "https://outfit.tuqingyu.xyz/api/")!
     private static let worker = URL(string: "https://outfit-worker.keiyokaze.workers.dev/api/")!
 
@@ -34,9 +42,18 @@ struct API {
     }
 
     func data(_ request: URLRequest, retryServerError: Bool = false) async throws -> Data {
+        var request = request
+        // 同一个会话也会读取天气与 COS，只向穿搭 API 的两个固定 HTTPS 域名附带登录令牌。
+        let internalAPI = request.url?.scheme == "https" && request.url?.port == nil &&
+            (request.url?.host == Self.base.host || request.url?.host == Self.worker.host) &&
+            request.url?.path.hasPrefix("/api/") == true
+        if internalAPI, let token {
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        }
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse else { throw Problem("无法读取服务器响应") }
+        if internalAPI && token != nil && http.statusCode == 401 { expired() }
         if retryServerError && (500...599).contains(http.statusCode) { throw URLError(.badServerResponse) }
         guard (200..<300).contains(http.statusCode) else {
             struct Failure: Decodable { let error: String }
@@ -44,6 +61,20 @@ struct API {
             throw Problem(message ?? "请求失败（\(http.statusCode)）")
         }
         return data
+    }
+
+    func loginRequest(_ action: String, fields: [String: String] = [:]) async throws -> String? {
+        struct LoginReply: Decodable { let ok: Bool; let token: String? }
+        var request = URLRequest(url: Self.base.appending(path: "auth/" + action),
+                                 cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        if action != "session" {
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.httpBody = try JSONEncoder().encode(fields)
+        }
+        let reply: LoginReply = try await Self.decode(data(request))
+        guard reply.ok else { throw Problem("登录服务暂不可用") }
+        return reply.token
     }
 
     func get<T: Decodable>(_ path: String, _ query: [String: String] = [:]) async throws -> T {
@@ -80,7 +111,7 @@ struct API {
     @discardableResult
     func write(_ path: String, _ method: String, _ body: [String: Any]? = nil) async throws -> Receipt {
         let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) }
-        return try await send(Self.base.appending(path: path), method, payload, timeout: path == "tryons" ? 75 : 45)
+        return try await send(Self.base.appending(path: path), method, payload, timeout: path == "tryons" ? 220 : 45)
     }
 
     // 这里仅传递签发凭证和确认入库所需的元数据，两个操作均可安全重试。

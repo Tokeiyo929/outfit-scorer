@@ -65,10 +65,10 @@ struct FittingView: View {
         .confirmationDialog("生成一次试穿效果？",
             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
             titleVisibility: .visible, presenting: pending) { input in
-                Button("确认生成 · 消耗 1 次额度") { Task { await room.generate(input) } }
+                Button("确认生成") { Task { await room.generate(input) } }
                 Button("取消", role: .cancel) {}
             } message: { input in
-                Text("请确认左边是你本人。两张照片会发送给阿里云 Aidge，结果将保存在共享试穿记录中。"
+                Text("请确认左边是你本人。两张照片会通过中转服务发送给 GPT Image 2，结果将保存在共享试穿记录中。"
                      + (input.person.isUpload ? "新照片也会设为共享默认身材照。" : ""))
             }
         .fittingDeletion(room: room, target: $deletion, notice: $notice)
@@ -103,7 +103,7 @@ struct FittingView: View {
             if let operation = room.operation {
                 VStack(spacing: 12) {
                     ProgressView().progressViewStyle(.linear)
-                    Text(operation == .generate ? "正在生成，切换页面也会继续" : "正在保存身材照…")
+                    Text(operation == .generate ? "GPT Image 2 正在试穿，切换页面也会继续" : "正在保存身材照…")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {

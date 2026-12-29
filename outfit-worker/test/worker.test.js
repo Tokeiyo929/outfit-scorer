@@ -4,7 +4,33 @@ import { PGlite } from "@electric-sql/pglite";
 import { neonConfig } from "@neondatabase/serverless";
 import worker from "../src/worker.js";
 
+const session = "a".repeat(64);
+const headers = { Authorization: "Bearer " + session, "Content-Type": "application/json" };
+let loggedIn = true;
 const env = {
+  TRYON_IMAGE_KEY: "test-only-image-credential",
+  LOGIN: {
+    idFromName: name => name,
+    get(name) {
+      assert.equal(name, "outfit-scorer:owner:v1");
+      return { async fetch(url, options) {
+        const path = new URL(url).pathname;
+        const denied = () => Response.json({ ok: false }, { status: 401 });
+        if (path === "/auth/send" || path === "/auth/verify") {
+          const body = await new Response(options.body).json();
+          if (body.phone !== "+8613000000000") return denied();
+          if (path === "/auth/send") return Response.json({ ok: true });
+          if (body.code !== "123456") return denied();
+          loggedIn = true;
+          return Response.json({ ok: true, token: session });
+        }
+        if (!loggedIn || options.headers.Authorization !== headers.Authorization) return denied();
+        if (path === "/auth/logout") loggedIn = false;
+        else assert.equal(path, "/session");
+        return Response.json({ ok: true });
+      } };
+    },
+  },
   DATABASE_URL: "postgresql://local:local@localhost/test",
   COS_SECRET_ID: "local", COS_SECRET_KEY: "local", COS_BUCKET: "test", COS_REGION: "local",
 };
@@ -49,16 +75,30 @@ test.before(async () => {
     }
   };
   test.mock.method(globalThis, "fetch", async (url, options) => {
-    if (url === "https://aidge.cn-beijing.aliyuncs.com/") {
-      const inputs = new URLSearchParams(options.body);
-      modelImages.push(new URL(inputs.get("ModelImageUrl")).pathname);
-      referenceImages.push(new URL(inputs.get("ClothImageUrl")).pathname);
-      assert.equal(inputs.has("ClothType"), false);
-      assert.equal(inputs.get("Resolution"), "1K");
+    if (url === "https://relay.tuqingyu.xyz/v1/images/edits") {
+      const form = options.body;
+      assert.equal(options.method, "POST");
+      assert.equal(options.redirect, "error");
+      assert.deepEqual(options.headers, { Authorization: "Bearer " + env.TRYON_IMAGE_KEY });
+      assert.equal(form.get("model"), "gpt-image-2");
+      assert.equal(form.get("n"), "1");
+      assert.equal(form.get("quality"), "medium");
+      assert.match(form.get("prompt"), /Image 1/);
+      assert.doesNotMatch(form.get("prompt"), /custom-instruction|q-signature/);
+      const files = form.getAll("image[]");
+      assert.deepEqual(files.map(f => f.name), ["person.jpg", "outfit.jpg"]);
+      const path = async f => Buffer.from(await f.arrayBuffer()).subarray(3).toString();
+      modelImages.push(await path(files[0]));
+      referenceImages.push(await path(files[1]));
+      if (generationError instanceof Error) throw generationError;
       if (generationError) return Response.json(generationError.body, { status: generationError.status });
-      return Response.json({ Success: true, Data: { ImageUrl: "https://local/generated.png" } });
+      return Response.json({ data: [{ b64_json: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=" }] });
     }
-    if (url === "https://local/generated.png") return new Response(new Uint8Array([1, 2]), { headers: { "content-type": "image/png" } });
+    assert.notEqual(options.headers?.Authorization, "Bearer " + env.TRYON_IMAGE_KEY);
+    if (!options.method && !options.headers?.Range) {
+      assert.equal(new URL(url).hostname, "test.cos.local.myqcloud.com");
+      return new Response(Buffer.concat([Buffer.from([255,216,255]), Buffer.from(new URL(url).pathname)]));
+    }
     if (options.headers?.Range === "bytes=0-32") return new Response(defaultHeader, { status: 206 });
     if (options.headers?.Range === "bytes=0-2") {
       if (new URL(url).pathname !== uploaded?.path) return new Response(null, { status: 404 });
@@ -71,6 +111,7 @@ test.before(async () => {
 });
 
 test.beforeEach(async () => {
+  loggedIn = true;
   await call("items");
   await db.exec("TRUNCATE outfits, garments, outfit_garments, outfit_tryons, outfit_inspirations RESTART IDENTITY");
   await db.exec("DELETE FROM outfit_meta WHERE k = 'person_photo_key'");
@@ -90,7 +131,7 @@ test.after(async () => {
 });
 
 async function call(path, method = "GET", body, status = 200) {
-  const req = new Request("https://local/api/" + path, { method, body: JSON.stringify(body) });
+  const req = new Request("https://local/api/" + path, { method, headers, body: JSON.stringify(body) });
   const res = await worker.fetch(req, env);
   const data = await res.json();
   assert.equal(res.status, status, JSON.stringify(data));
@@ -209,7 +250,7 @@ test("主备域名并发保存同一单品只保留一条记录和一份照片",
 
 test("不提供网页、旧路径或跨域访问", async () => {
   for (const path of ["/", "/index.html", "/api/outfits", "/api/garments"]) {
-    const res = await worker.fetch(new Request("https://local" + path), env);
+    const res = await worker.fetch(new Request("https://local" + path, { headers }), env);
     assert.equal(res.status, 404);
   }
   for (const method of ["OPTIONS", "GET", "POST"]) {
@@ -220,7 +261,7 @@ test("不提供网页、旧路径或跨域访问", async () => {
   }
   assert.equal(requests.length, 0);
   assert.equal(storage.length, 0);
-  const native = await worker.fetch(new Request("https://local/api/records"), env);
+  const native = await worker.fetch(new Request("https://local/api/records", { headers }), env);
   assert.equal(native.status, 200);
   assert.equal(native.headers.has("Access-Control-Allow-Origin"), false);
 });
@@ -305,8 +346,6 @@ test("拒绝衣橱单品、已删除或不匹配的灵感图，不调用生成�
 });
 
 test("试衣按时间分页仅展示有图的穿搭，复用指定原图且不覆盖默认照", async () => {
-  env.AIDGE_ACCESS_KEY_ID = "test";
-  env.AIDGE_ACCESS_KEY_SECRET = "test";
   assert.deepEqual(await call("tryons/person"), { photo_url: null, records: [], has_more: false });
   const idea = await call("inspirations", "POST", { photo });
   const older = await call("records", "POST", { photo });
@@ -351,8 +390,6 @@ test("穿搭照被替换、删除或参数冲突时不调用生成服务，不�
 });
 
 test("灵感试穿不依赖衣橱，删除收藏后生成结果仍可查看，保留此前的记录", async () => {
-  env.AIDGE_ACCESS_KEY_ID = "test";
-  env.AIDGE_ACCESS_KEY_SECRET = "test";
   await db.exec("INSERT INTO outfit_tryons (garment_name, status) VALUES ('毛衣','done')");
   const idea = await call("inspirations", "POST", { photo, note: "秋日通勤" });
   await call("tryons/person", "PUT", { photo });
@@ -369,8 +406,6 @@ test("灵感试穿不依赖衣橱，删除收藏后生成结果仍可查看，�
 });
 
 test("删除试穿仅清除选中的效果图，保留原照、灵感和同一组照片生成的其他结果", async () => {
-  env.AIDGE_ACCESS_KEY_ID = "test";
-  env.AIDGE_ACCESS_KEY_SECRET = "test";
   const idea = await call("inspirations", "POST", { photo });
   const saved = await call("tryons/person", "PUT", { photo });
   const first = await call("tryons", "POST", reference(idea));
@@ -422,25 +457,56 @@ test("损坏的默认照不参与预选，也不能提交到生成服务", async
   assert.ok((await call("tryons/person")).photo_url);
 });
 
-test("区分 Aidge 无法识别服装与服务中断，每次确认只发一次请求", async () => {
-  env.AIDGE_ACCESS_KEY_ID = "test";
-  env.AIDGE_ACCESS_KEY_SECRET = "test";
+test("仅允许机主会话访问数据与生图，验证、退出及过期均由独立登录对象负责", async () => {
+  for (const path of ["tryons", "tryons/person", "records", "items", "items/upload", "inspirations", "stats", "tryons/1"]) {
+    for (const method of ["GET", "POST", "DELETE"]) {
+      const res = await worker.fetch(new Request("https://local/api/" + path, { method }), env);
+      assert.equal(res.status, 401);
+    }
+  }
+  assert.equal(requests.length, 0);
+  assert.equal(storage.length, 0);
+  assert.equal(modelImages.length, 0);
+  const sms = (action, body) => worker.fetch(new Request("https://local/api/auth/" + action, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }), env);
+  const phone = "+8613000000000";
+  assert.equal((await sms("send", { phone: "wrong" })).status, 401);
+  assert.equal((await sms("send", { phone })).status, 200);
+  assert.equal((await sms("verify", { phone, code: "000000" })).status, 401);
+  assert.equal((await (await sms("verify", { phone, code: "123456" })).json()).token, session);
+  assert.ok((await call("auth/session")).ok);
+  assert.ok((await call("auth/logout", "POST")).ok);
+  await call("auth/session", "GET", undefined, 401);
+  await call("tryons", "POST", {}, 401);
+  assert.equal(modelImages.length, 0);
+});
+
+test("试穿拒绝外部地址、原始报错及异常图片，绝不回传密钥或重试", async () => {
   const idea = await call("inspirations", "POST", { photo });
   await call("tryons/person", "PUT", { photo });
-  const failure = { Success: false, Code: "DownstreamUnavailable", Message:
-    "Service temporarily unavailable, details: primary_item_index must identify an eligible item in the original items array" };
-  for (const status of [200, 503]) {
-    generationError = { status, body: failure };
-    const res = await call("tryons", "POST", reference(idea), 502);
-    assert.match(res.error, /未能从灵感图中识别/);
+  const payload = { ...reference(idea), model: "other", prompt: "custom-instruction", url: "https://invalid.test" };
+  const leak = "secret-in-error " + env.TRYON_IMAGE_KEY;
+  const failures = [
+    { status: 503, body: { message: leak } },
+    { status: 429, body: { error: leak } },
+    { status: 200, body: { data: [{ url: "https://invalid.test/" + leak }] } },
+    { status: 200, body: { data: [{ b64_json: btoa(leak) }] } },
+    new Error(leak),
+  ];
+  for (generationError of failures) {
+    const res = await call("tryons", "POST", payload, 502);
+    assert.equal(res.status, "failed");
+    assert.equal(JSON.stringify(res).includes(env.TRYON_IMAGE_KEY), false);
     assert.equal((await call("tryons/" + res.id)).error, res.error);
   }
-  generationError = { status: 503, body: { ...failure, Message: "Service temporarily unavailable" } };
-  const unavailable = await call("tryons", "POST", reference(idea), 502);
-  assert.match(unavailable.error, /暂时不可用/);
-  assert.equal(modelImages.length, 3);
-  await db.query("UPDATE outfit_tryons SET error = $1 WHERE id = $2", [
-    "Aidge DownstreamUnavailable: " + failure.Message, unavailable.id,
-  ]);
-  assert.match((await call("tryons")).items[0].error, /未能从灵感图中识别/);
+  assert.equal(modelImages.length, failures.length);
+  assert.equal(JSON.stringify(await call("tryons")).includes(env.TRYON_IMAGE_KEY), false);
+  assert.equal(JSON.stringify(requests).includes(env.TRYON_IMAGE_KEY), false);
+  const unconfigured = { ...env, TRYON_IMAGE_KEY: undefined };
+  const res = await worker.fetch(new Request("https://local/api/tryons", {
+    method: "POST", headers, body: JSON.stringify(payload),
+  }), unconfigured);
+  assert.equal(res.status, 503);
+  assert.equal(modelImages.length, failures.length);
 });

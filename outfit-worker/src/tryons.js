@@ -1,119 +1,7 @@
 import { database } from "./database.js";
 import { json, pagination } from "./http.js";
 import { cosDeleteObject, cosSignedUrl, parsePhoto, storePhoto } from "./photos.js";
-
-/* ---------------- AI 试穿（阿里云 Aidge 电商经营助手 AiTryOn，同步接口） ---------------- */
-const AIDGE_HOST = "https://aidge.cn-beijing.aliyuncs.com";
-const AIDGE_VERSION = "2026-04-28";
-
-/* RFC3986 百分号编码（阿里云 POP 签名要求：~ ! 不编码） */
-function popEncode(s) {
-  return encodeURIComponent(String(s)).replace(
-    /[!'()*]/g,
-    c => "%" + c.charCodeAt(0).toString(16).toUpperCase()
-  );
-}
-
-/* 组装一次 Aidge RPC 请求的认证参数。
-   官方鉴权只有一种：RAM 用户 AccessKey 的 POP ACS1 HMAC-SHA1 签名（不支持 Bearer API Key） */
-async function aidgeAuthParams(env, bizParams) {
-  const biz = { ...bizParams };
-  if (env.AIDGE_ACCESS_KEY_ID && env.AIDGE_ACCESS_KEY_SECRET) {
-    // POP RPC 签名：公共参数 + 业务参数按 key 排序拼接，HMAC-SHA1(secret + "&")
-    biz.Format = "JSON";
-    biz.AccessKeyId = env.AIDGE_ACCESS_KEY_ID;
-    biz.SignatureMethod = "HMAC-SHA1";
-    biz.SignatureVersion = "1.0";
-    biz.SignatureNonce = crypto.randomUUID().replace(/-/g, "");
-    biz.Timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-    const canonical = Object.keys(biz).sort().map(k => popEncode(k) + "=" + popEncode(biz[k])).join("&");
-    const toSign = "POST&%2F&" + popEncode(canonical);
-    const key = await crypto.subtle.importKey(
-      "raw", new TextEncoder().encode(env.AIDGE_ACCESS_KEY_SECRET + "&"),
-      { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
-    );
-    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(toSign));
-    biz.Signature = btoa(String.fromCharCode(...new Uint8Array(sig)));
-  }
-  return biz;
-}
-
-// DownstreamUnavailable 也可能来自服装识别失败，不能据此自动重试付费请求。
-function tryonMessage(message) {
-  if (/primary_item_index|must identify an eligible item/i.test(message)) {
-    return "未能从灵感图中识别出可试穿的服装。请选择衣服清晰、无遮挡的单人穿搭照，截图请先裁掉工具栏和多余背景。";
-  }
-  if (/DownstreamUnavailable|service temporarily unavailable/i.test(message)) {
-    return "试穿服务暂时不可用，请稍后再试。";
-  }
-  return message;
-}
-
-/* Aidge 同步生成，每次确认只提交一次。 */
-async function aidgeCall(env, bizParams) {
-  const params = await aidgeAuthParams(env, {
-    Action: "AiTryOn", Version: AIDGE_VERSION,
-    ...bizParams,
-  });
-  const headers = { "Content-Type": "application/x-www-form-urlencoded" };
-  if (!(env.AIDGE_ACCESS_KEY_ID && env.AIDGE_ACCESS_KEY_SECRET)) {
-    throw new Error("试穿服务未配置：请先在 outfit-worker 配置 RAM AccessKey（AIDGE_ACCESS_KEY_ID + AIDGE_ACCESS_KEY_SECRET）");
-  }
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 55000);
-  try {
-    const res = await fetch(AIDGE_HOST + "/", {
-      method: "POST",
-      headers,
-      body: new URLSearchParams(params).toString(),
-      signal: controller.signal,
-    });
-    const text = await res.text();
-    let data = null;
-    try { data = JSON.parse(text); } catch { /* 网关可能返回非 JSON 响应 */ }
-    if (!res.ok || !data || data.Success === false || !data.Data?.ImageUrl) {
-      console.error("[aidge]", res.status, data?.Code, data?.RequestId);
-      const code = data?.Code || (res.status >= 500 ? "DownstreamUnavailable" : res.status);
-      const message = tryonMessage(`Aidge ${code}: ${data?.Message || "未返回试穿图片"}`);
-      throw new Error(message.replace(/https?:\/\/\S+/gi, "[图片地址]").slice(0, 300));
-    }
-    return data;
-  } catch (e) {
-    if (e.name === "AbortError") throw new Error("试穿生成超时（55s），稍后再试");
-    throw e;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-/* 不指定 ClothType，让 Aidge 根据灵感图识别服装类别。 */
-async function tryonGenerate(env, personUrl, inspirationUrl) {
-  const data = await aidgeCall(env, {
-    ModelImageUrl: personUrl,
-    ClothImageUrl: inspirationUrl,
-    Resolution: "1K",
-  });
-  const d = data.Data;
-  return { url: d.ImageUrl, width: d.ImageWidth || "", height: d.ImageHeight || "" };
-}
-
-/* 把 Aidge 给的临时结果图（带过期签名）拉下来转存 COS */
-async function fetchImageBytes(url) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    if (!res.ok) throw new Error("试穿结果图下载失败: " + res.status);
-    const buf = new Uint8Array(await res.arrayBuffer());
-    const contentType = res.headers.get("content-type") || "image/png";
-    return { buf, contentType, ext: contentType.includes("jpeg") ? "jpg" : "png" };
-  } catch (e) {
-    if (e.name === "AbortError") throw new Error("试穿结果图下载超时");
-    throw e;
-  } finally {
-    clearTimeout(timeout);
-  }
-}
+import { FittingError, generateFitting } from "./fitting-image.js";
 
 /* ---------------- 试穿 handlers ---------------- */
 function hasPhotoHeader(bytes) {
@@ -135,9 +23,8 @@ async function defaultPhotoUrl(env, key) {
   }
 }
 
-/* 发起试穿（同步）：使用指定穿搭、上传的人像或默认身材照 → 先落 processing 行 →
-   Aidge 同步生图（最长约 55s）→ 结果图转存 COS → 更新 done/failed，一次请求返回 photo_url */
 async function tryonCreate(env, body) {
+  if (!env.TRYON_IMAGE_KEY) return json({ error: "试穿服务暂未配置" }, 503);
   const ideaId = body?.inspiration_id;
   if (typeof ideaId !== "string" || !/^[1-9]\d{0,17}$/.test(ideaId) ||
       typeof body.inspiration_photo_path !== "string" || !body.inspiration_photo_path || "garment_id" in body) {
@@ -189,20 +76,17 @@ async function tryonCreate(env, body) {
   const id = rows[0].id;
 
   try {
-    const personUrl = await cosSignedUrl(env, personKey);
-    const inspirationUrl = await cosSignedUrl(env, idea.photo_key);
-    const gen = await tryonGenerate(env, personUrl, inspirationUrl);
-    const img = await fetchImageBytes(gen.url);
+    const img = await generateFitting(env, personKey, idea.photo_key);
     const key = await storePhoto(env, img);
     await sql`UPDATE outfit_tryons SET status = 'done', result_key = ${key}, error = '' WHERE id = ${id}`;
     return json({
       ok: true, id, created_at: rows[0].created_at, status: "done",
       photo_url: await cosSignedUrl(env, key),
-      width: gen.width, height: gen.height,
     });
   } catch (e) {
-    const msg = String((e && e.message) || "试穿生成失败").slice(0, 500);
-    console.error("[tryon-create]", id, msg);
+    const msg = e instanceof FittingError ? e.message :
+      e?.name === "TimeoutError" || e?.name === "AbortError" ? "试穿请求超时，请稍后查看试穿记录" :
+      "试穿服务暂时不可用，请稍后再试";
     await sql`UPDATE outfit_tryons SET status = 'failed', error = ${msg} WHERE id = ${id}`.catch(() => {});
     return json({ error: msg, id, status: "failed" }, 502);
   }
@@ -215,7 +99,7 @@ async function signTryon(env, r) {
     status: r.status,
     inspiration_id: r.inspiration_id,
     title: r.inspiration_id ? (r.inspiration_note || "灵感穿搭") : (r.garment_name || "试穿记录"),
-    error: tryonMessage(r.error || ""),
+    error: r.error || "",
   };
   if (r.result_key) out.photo_url = await cosSignedUrl(env, r.result_key);
   return out;

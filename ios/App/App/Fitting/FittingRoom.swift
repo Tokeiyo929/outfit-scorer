@@ -222,7 +222,7 @@ final class FittingRoom {
                 if portraitError == nil && portraits?.photoUrl != nil { overridePhoto = nil }
             }
         } catch {
-            failure = error is URLError ? "连接中断，生成可能仍在进行。请先查看试穿记录，避免重复消耗额度。" : error.localizedDescription
+            failure = error is URLError ? "连接中断，生成可能仍在进行。请先查看试穿记录，避免重复生成。" : error.localizedDescription
         }
         operation = nil
         await loadHistory()

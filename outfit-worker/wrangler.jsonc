@@ -4,6 +4,11 @@
   "compatibility_date": "2026-09-28",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      { "name": "LOGIN", "class_name": "OwnerLogin", "script_name": "aigf-bridge" }
+    ]
+  },
   "routes": [
     { "pattern": "outfit.tuqingyu.xyz", "custom_domain": true }
   ],

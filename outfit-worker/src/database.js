@@ -169,7 +169,7 @@ function ensureSchema(sql) {
       )`;
       await sql`CREATE INDEX IF NOT EXISTS outfit_inspirations_created_idx ON outfit_inspirations (created_at DESC)`;
 
-      // AI 试穿记录（阿里云 Aidge AiTryOn 同步接口，结果图转存 COS）
+      // AI 试穿记录（GPT Image 2 双图编辑，结果图转存 COS）
       await sql`CREATE TABLE IF NOT EXISTS outfit_tryons (
         id BIGSERIAL PRIMARY KEY,
         created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
