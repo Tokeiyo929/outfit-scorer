@@ -74,11 +74,16 @@ final class IdeaLibrary {
 
     func remove(_ idea: Idea) async throws {
         try await api.write("inspirations/\(idea.id)", "DELETE")
-        invalidate()
+        // 作废删除前发起的请求，保留已加载的其他页和当前滚动位置。
+        generation += 1
+        loading = false
         if let url = idea.photoUrl { PhotoCache.shared.remove(url) }
-        items.removeAll { $0.id == idea.id }
+        if let index = items.firstIndex(where: { $0.id == idea.id }) {
+            items.remove(at: index)
+            offset = max(0, offset - 1)
+        }
         if choice?.id == idea.id { choice = nil }
-        await load(force: true)
+        if items.isEmpty && hasMore { await load(force: true) }
     }
 }
 

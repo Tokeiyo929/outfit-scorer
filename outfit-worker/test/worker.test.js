@@ -406,6 +406,21 @@ test("灵感试穿不依赖衣橱，删除收藏后生成结果仍可查看，�
   assert.equal(items[1].title, "毛衣");
 });
 
+test("灵感清理失败可重试，重复删除只清理指定的原图", async () => {
+  const target = await call("inspirations", "POST", { photo });
+  const other = await call("inspirations", "POST", { photo });
+  const path = "inspirations/" + target.id;
+  failPhotoDelete = true;
+  await call(path, "DELETE", undefined, 502);
+  assert.equal((await call("inspirations")).inspirations.length, 2);
+  storage.length = 0;
+  failPhotoDelete = false;
+  assert.ok((await call(path, "DELETE")).ok);
+  assert.ok((await call(path, "DELETE")).ok);
+  assert.deepEqual(storage, [["DELETE", "/" + target.photo_key]]);
+  assert.deepEqual((await call("inspirations")).inspirations.map(r => r.id), [other.id]);
+});
+
 test("删除试穿仅清除选中的效果图，保留原照、灵感和同一组照片生成的其他结果", async () => {
   const idea = await call("inspirations", "POST", { photo });
   const saved = await call("tryons/person", "PUT", { photo });

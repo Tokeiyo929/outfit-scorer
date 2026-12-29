@@ -35,11 +35,14 @@ async function saveInspiration(env, body) {
 
 async function deleteInspiration(env, id) {
   const sql = await database(env);
-  const rows = await sql`DELETE FROM outfit_inspirations WHERE id = ${id} RETURNING photo_key`;
-  if (!rows.length) return json({ error: "收藏不存在" }, 404);
-  let photo_deleted = false;
-  if (rows[0].photo_key) photo_deleted = await cosDeleteObject(env, rows[0].photo_key);
-  return json({ ok: true, photo_deleted });
+  // 灵感原图在收藏后不再换图。先清理文件，失败时保留记录和对象路径供重试。
+  const [idea] = await sql`SELECT photo_key FROM outfit_inspirations WHERE id = ${id}`;
+  if (!idea) return json({ ok: true });
+  if (idea.photo_key && !await cosDeleteObject(env, idea.photo_key)) {
+    return json({ error: "未能删除灵感图，请稍后重试" }, 502);
+  }
+  await sql`DELETE FROM outfit_inspirations WHERE id = ${id} AND photo_key = ${idea.photo_key}`;
+  return json({ ok: true, photo_deleted: !!idea.photo_key });
 }
 
 export { listInspirations, saveInspiration, deleteInspiration };

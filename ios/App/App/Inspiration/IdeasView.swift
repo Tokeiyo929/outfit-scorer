@@ -4,7 +4,8 @@ struct IdeasView: View {
     @Environment(Store.self) private var store
     @Environment(OwnerSession.self) private var account
     @State private var signingOut = false
-    @State private var preview: Idea?
+    @State private var previewDeletion: Idea?
+    @State private var previewNotice: Notice?
     @State private var afterPreview: Action?
     @State private var deletion: Idea?
     @State private var replacement: Idea?
@@ -14,14 +15,16 @@ struct IdeasView: View {
     private enum Action { case tryOn(Idea), score(Idea) }
 
     var body: some View {
+        @Bindable var store = store
         IdeaGrid(library: store.ideas, add: { store.addIdea = true }) { idea in
             VStack(alignment: .leading, spacing: 4) {
-                Button { preview = idea } label: {
+                Button { store.previewIdea = idea } label: {
                     RemotePhoto(url: idea.photoUrl).aspectRatio(0.75, contentMode: .fit)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("查看灵感，" + idea.caption)
                 .disabled(idea.photoUrl == nil)
+                .contextMenu { actions(for: idea) }
                 .overlay(alignment: .bottomTrailing) {
                     if idea.photoUrl != nil {
                         Button { store.tryOn(idea) } label: {
@@ -39,12 +42,7 @@ struct IdeasView: View {
                     Text(idea.caption).font(.subheadline.weight(.medium))
                         .lineLimit(2, reservesSpace: true).padding(.top, 8)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Menu {
-                        Button("拿去打分", systemImage: "camera") { perform(.score(idea)) }
-                            .disabled(idea.photoUrl == nil)
-                        Button("删除收藏", systemImage: "trash", role: .destructive) { deletion = idea }
-                            .disabled(store.fitting.busy && store.fitting.idea?.id == idea.id)
-                    } label: {
+                    Menu { actions(for: idea) } label: {
                         Image(systemName: "ellipsis").frame(width: 36, height: 36)
                             .contentShape(Rectangle())
                     }
@@ -74,7 +72,7 @@ struct IdeasView: View {
         }
         .disabled(busy)
         .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
-        .sheet(item: $preview, onDismiss: {
+        .sheet(item: $store.previewIdea, onDismiss: {
             if let action = afterPreview { afterPreview = nil; perform(action) }
         }) { idea in
             if let url = idea.photoUrl {
@@ -83,28 +81,42 @@ struct IdeasView: View {
                         .navigationTitle("穿搭灵感").navigationBarTitleDisplayMode(.inline)
                         .safeAreaInset(edge: .bottom) {
                             VStack(alignment: .leading, spacing: 16) {
-                                Text(idea.caption).font(.headline).lineLimit(4)
                                 HStack {
-                                    Button("拿去打分") { afterPreview = .score(idea); preview = nil }
+                                    Text(idea.caption).font(.headline).lineLimit(4)
+                                    Spacer()
+                                    Button("删除", systemImage: "trash", role: .destructive) {
+                                        previewDeletion = idea
+                                    }
+                                    .labelStyle(.titleAndIcon).fixedSize()
+                                    .disabled(!store.fitting.canRemoveIdea(idea))
+                                }
+                                HStack {
+                                    Button("拿去打分") { afterPreview = .score(idea); store.previewIdea = nil }
                                         .buttonStyle(.bordered)
-                                    Button { afterPreview = .tryOn(idea); preview = nil } label: {
+                                    Button { afterPreview = .tryOn(idea); store.previewIdea = nil } label: {
                                         Label("试穿这套", systemImage: "sparkles").frame(maxWidth: .infinity)
                                     }.buttonStyle(.borderedProminent).disabled(store.fitting.busy)
                                 }.controlSize(.large)
                             }.padding(20).background(.bar)
                         }
                 }
+                .ideaDeletion(room: store.fitting, target: $previewDeletion, notice: $previewNotice) {
+                    store.previewIdea = nil
+                }
             }
-        }
-        .alert("删除这张收藏？", isPresented: presented($deletion), presenting: deletion) { idea in
-            Button("删除", role: .destructive) { Task { await remove(idea) } }
-            Button("取消", role: .cancel) {}
         }
         .confirmationDialog("替换当前打分照片？", isPresented: presented($replacement),
                             titleVisibility: .visible, presenting: replacement) { idea in
             Button("替换") { Task { await useIdea(idea) } }
         }
-        .notice($notice)
+        .ideaDeletion(room: store.fitting, target: $deletion, notice: $notice)
+    }
+
+    @ViewBuilder private func actions(for idea: Idea) -> some View {
+        Button("拿去打分", systemImage: "camera") { perform(.score(idea)) }
+            .disabled(idea.photoUrl == nil)
+        Button("删除灵感", systemImage: "trash", role: .destructive) { deletion = idea }
+            .disabled(!store.fitting.canRemoveIdea(idea))
     }
 
     private func presented(_ idea: Binding<Idea?>) -> Binding<Bool> {
@@ -130,13 +142,36 @@ struct IdeasView: View {
             store.cropping = true
         } catch { notice = Notice(error.localizedDescription) }
     }
+}
 
-    private func remove(_ idea: Idea) async {
-        guard !busy else { return }
-        busy = true
-        defer { busy = false }
-        do { try await store.ideas.remove(idea) }
-        catch { notice = Notice(error.localizedDescription) }
+extension View {
+    @MainActor
+    func ideaDeletion(room: FittingRoom, target: Binding<Idea?>, notice: Binding<Notice?>,
+                      onDeleted: @escaping () -> Void = {}) -> some View {
+        disabled(room.removingIdea)
+            .interactiveDismissDisabled(room.removingIdea)
+            .overlay {
+                if room.removingIdea {
+                    ProgressView("正在删除…").padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                }
+            }
+            .alert("删除这张灵感图？", isPresented: Binding(
+                get: { target.wrappedValue != nil },
+                set: { if !$0 { target.wrappedValue = nil } }
+            ), presenting: target.wrappedValue) { item in
+                Button("删除", role: .destructive) {
+                    Task {
+                        do {
+                            try await room.removeIdea(item)
+                            onDeleted()
+                        } catch { notice.wrappedValue = Notice(error.localizedDescription) }
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            } message: { _ in
+                Text("删除后无法恢复。已生成的试穿效果和手机相册中的照片都会保留。")
+            }
+            .notice(notice)
     }
 }
 

@@ -143,6 +143,11 @@ final class FixtureProtocol: URLProtocol {
                 ["id":String(i+7), "note":note, "photo_url":Self.photo+"/idea\(i+7)", "created_at":Self.date]
             }
             json = ["has_more":false, "inspirations":ideas]
+        case ("DELETE", "/api/inspirations/7"), ("DELETE", "/api/inspirations/9"):
+            json = ["ok":true]
+        case ("DELETE", "/api/inspirations/8"):
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            return
         case ("GET", "/api/tryons/person"):
             let photos = (1...6).map { index in
                 ["id":String(index), "created_at":"2026-12-\(21 - index)T06:00:00Z",
@@ -312,6 +317,23 @@ final class FixtureProtocol: URLProtocol {
         guard saved?["default_photo_path"] as? String == "/photo/default", saved?.count == 3 else {
             throw Problem("saved photo")
         }
+        guard let next = room.prepare(), let url = next.idea.photoUrl else { throw Problem("missing idea") }
+        await room.generate(next)
+        let original = room.result?.url
+        let loadedAt = library.page?.loadedAt
+        do {
+            try await room.removeIdea(library.items[1])
+            throw Problem("unexpected inspiration deletion")
+        } catch is URLError {}
+        guard library.items.count == 6, !room.busy else { throw Problem("retain idea offline") }
+        try await room.removeIdea(library.items[2])
+        guard room.idea?.id == next.idea.id, room.result?.ideaDeleted == false else { throw Problem("unrelated idea") }
+        PhotoCache.shared.remember(FixtureProtocol.image("/photo"), for: url)
+        try await room.removeIdea(next.idea)
+        guard library.items.map({ $0.id.value }) == [8, 10, 11, 12], library.page?.loadedAt == loadedAt,
+              room.idea == nil, room.prepare() == nil, room.person?.matches(next.person) == true,
+              room.result?.ideaDeleted == true, room.result?.url == original, room.history.count == 4,
+              PhotoCache.shared.cached(url) == nil, !room.busy else { throw Problem("delete selected inspiration") }
     }
 
     private static func wait(_ name: String, until ready: () -> Bool) async throws {
@@ -376,9 +398,10 @@ final class FixtureProtocol: URLProtocol {
         try await shot("add-idea")
         s.addIdea = false
         try await Task.sleep(for: .seconds(1))
-        s.viewing = PhotoLink(id: s.ideas.items[0].photoUrl!)
+        s.previewIdea = s.ideas.items[0]
         try await shot("preview")
-        s.viewing = nil
+        s.previewIdea = nil
+        try await Task.sleep(for: .seconds(1))
         s.tab = .history
         try await shot("history") { !s.records.isEmpty }
         let ideasLoaded = s.ideas.page?.loadedAt

@@ -20,7 +20,9 @@ struct FittingResultView: View {
         VStack(spacing: 14) {
             if result.request != nil {
                 Picker("对比照片", selection: $comparison) {
-                    ForEach(Comparison.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Comparison.allCases.filter { !result.ideaDeleted || $0 != .idea }, id: \.self) {
+                        Text($0.rawValue).tag($0)
+                    }
                 }.pickerStyle(.segmented)
             }
             Button { zooming = true } label: {
@@ -44,6 +46,9 @@ struct FittingResultView: View {
             }.controlSize(.large).disabled(saving)
             Button("返回试衣", action: back).disabled(saving)
         }
+        .onChange(of: result.ideaDeleted) { _, deleted in
+            if deleted && comparison == .idea { comparison = .result }
+        }
         .sheet(isPresented: $zooming) {
             NavigationStack { ZoomablePhoto { preview } }
         }
@@ -61,7 +66,7 @@ struct FittingResultView: View {
                 RemotePhoto(url: result.request?.person.remoteURL, fit: true)
             }
         case .idea:
-            RemotePhoto(url: result.request?.idea.photoUrl, fit: true)
+            RemotePhoto(url: result.ideaDeleted ? result.url : result.request?.idea.photoUrl, fit: true)
         }
     }
 

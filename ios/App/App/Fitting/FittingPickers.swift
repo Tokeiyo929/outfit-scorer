@@ -57,6 +57,8 @@ struct PersonPicker: View {
 struct InspirationPicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var adding = false
+    @State private var deletion: Idea?
+    @State private var notice: Notice?
     let room: FittingRoom
 
     var body: some View {
@@ -65,6 +67,10 @@ struct InspirationPicker: View {
                 SelectionTile(url: url, title: idea.caption, selected: room.idea?.id == idea.id) {
                     room.choose(idea)
                     dismiss()
+                }
+                .contextMenu {
+                    Button("删除灵感", systemImage: "trash", role: .destructive) { deletion = idea }
+                        .disabled(!room.canRemoveIdea(idea))
                 }
             }
         }
@@ -78,6 +84,7 @@ struct InspirationPicker: View {
         .navigationDestination(isPresented: $adding) {
             IdeaEditor(selectAfterSaving: true, onSaved: { room.compose(); dismiss() })
         }
+        .ideaDeletion(room: room, target: $deletion, notice: $notice)
     }
 }
 

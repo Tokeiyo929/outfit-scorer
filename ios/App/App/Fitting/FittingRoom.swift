@@ -52,6 +52,7 @@ struct FittingResult {
     let id: Key
     let url: URL
     let request: TryOnRequest?
+    var ideaDeleted = false
 }
 
 @MainActor @Observable
@@ -83,7 +84,8 @@ final class FittingRoom {
     private(set) var result: FittingResult?
     private(set) var failure: String?
     private(set) var deletingID: Key?
-    var busy: Bool { operation != nil || deletingID != nil }
+    private(set) var removingIdea = false
+    var busy: Bool { operation != nil || deletingID != nil || removingIdea }
     var idea: Idea? { library.choice }
     var person: PersonPhoto? {
         if let overridePhoto { return overridePhoto }
@@ -115,8 +117,22 @@ final class FittingRoom {
 
     func open(_ row: Fitting) {
         guard !busy, let url = row.photoUrl else { return }
-        result = FittingResult(id: row.id, url: url, request: lastGeneration?.id == row.id ? lastGeneration?.request : nil)
+        let last = lastGeneration?.id == row.id ? lastGeneration : nil
+        result = FittingResult(id: row.id, url: url, request: last?.request, ideaDeleted: last?.ideaDeleted ?? false)
         failure = nil
+    }
+
+    func canRemoveIdea(_ item: Idea) -> Bool {
+        !removingIdea && !(operation == .generate && idea?.id == item.id)
+    }
+
+    func removeIdea(_ item: Idea) async throws {
+        guard canRemoveIdea(item) else { throw Problem("请等当前操作完成后再删除灵感") }
+        removingIdea = true
+        defer { removingIdea = false }
+        try await library.remove(item)
+        if result?.request?.idea.id == item.id { result?.ideaDeleted = true }
+        if lastGeneration?.request?.idea.id == item.id { lastGeneration?.ideaDeleted = true }
     }
 
     func invalidatePhoto(_ id: Key) {

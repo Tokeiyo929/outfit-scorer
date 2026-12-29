@@ -42,6 +42,7 @@ final class Store {
     var showingStats = false
     var showingSuggestions = false
     var viewing: PhotoLink?
+    var previewIdea: Idea?
     var addItem = false
     var addIdea = false
     var cropping = false
