@@ -1,0 +1,74 @@
+name: Publish iOS IPA
+on:
+  workflow_run:
+    workflows: [iOS]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful main iOS Actions run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: ios-release-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+    steps:
+      - name: Verify source build and publish its unsigned IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          run=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
+          jq -e --arg repo "$GH_REPO" '
+            .path == ".github/workflows/build-ios.yml" and
+            .head_repository.full_name == $repo and .head_branch == "main" and
+            (.event == "push" or .event == "workflow_dispatch") and
+            .conclusion == "success"
+          ' <<< "$run" >/dev/null
+          build=$(jq -r .run_number <<< "$run")
+          sha=$(jq -r .head_sha <<< "$run")
+          tag="ipa-$build"
+          releases=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" |
+            jq -s 'add | map(select(.draft == false and .prerelease == false))')
+          if jq -e --arg tag "$tag" 'any(.[]; .tag_name == $tag and
+              any(.assets[]; .name == "OutfitScorer.ipa" and .state == "uploaded"))' <<< "$releases" >/dev/null; then
+            echo "$tag already published"
+            exit 0
+          fi
+
+          gh run download "$RUN_ID" -n outfit-unsigned-ipa -D package
+          mv package/outfit-unsigned.ipa OutfitScorer.ipa
+          python3 - "$build" <<'PY'
+          import plistlib, sys, zipfile
+          with zipfile.ZipFile("OutfitScorer.ipa") as app:
+              info = plistlib.loads(app.read("Payload/App.app/Info.plist"))
+              assert info["CFBundleIdentifier"] == "xyz.tuqingyu.outfit"
+              assert info["CFBundleVersion"] == sys.argv[1]
+              assert app.testzip() is None
+          PY
+          digest=$(sha256sum OutfitScorer.ipa | cut -d' ' -f1)
+          latest=true
+          current=$(jq '[.[].tag_name | select(test("^ipa-[0-9]+$")) | .[4:] | tonumber] | max // 0' <<< "$releases")
+          if (( current > build )); then latest=false; fi
+          printf '下载 OutfitScorer.ipa，用自己的开发签名重签后安装。\n\n[构建与测试](%s/%s/actions/runs/%s)\n\nSHA-256: `%s`\n' \
+            "$GITHUB_SERVER_URL" "$GH_REPO" "$RUN_ID" "$digest" > notes.md
+          gh release create "$tag" OutfitScorer.ipa --target "$sha" --latest="$latest" \
+            --title "OutfitScorer 未签名 IPA (build $build)" --notes-file notes.md

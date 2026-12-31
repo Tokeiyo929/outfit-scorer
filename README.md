@@ -6,7 +6,9 @@
 
 在 Xcode 16 或更高版本打开 [App.xcodeproj](ios/App/App.xcodeproj)，选择 App scheme。项目使用 Swift 5 语言模式和文件系统同步组。新增 Swift 文件放入 `ios/App/App/`。真机运行需在 Signing & Capabilities 选择开发团队并配置可用的 Bundle ID。默认配置在 [App.xcconfig](ios/App/App.xcconfig)，服务地址在 [API.swift](ios/App/App/API.swift)。
 
-推送到 main 的客户端或测试变更会启动 [iOS Actions](https://github.com/Tokeiyo929/outfit-scorer/actions/workflows/build-ios.yml)。运行通过后可在 Artifacts 下载 `outfit-unsigned-ipa`，解压后用自己的开发签名重签 IPA 再安装。工作流不会自动发布 Release 或部署后端。
+从 [最新 Release](https://github.com/Tokeiyo929/outfit-scorer/releases/latest) 下载 [OutfitScorer.ipa](https://github.com/Tokeiyo929/outfit-scorer/releases/latest/download/OutfitScorer.ipa)，用自己的开发签名重签后安装。
+
+推送到 main 的客户端或测试变更会启动 [iOS Actions](https://github.com/Tokeiyo929/outfit-scorer/actions/workflows/build-ios.yml)。main 上的自动和手动构建通过测试后，[发布流程](https://github.com/Tokeiyo929/outfit-scorer/actions/workflows/release-ios.yml) 会将同一份 IPA 发布到 `ipa-构建号`，不部署后端。补发时在发布流程中填写原 iOS 运行网址末尾的数字 ID，原始构建产物需仍在有效期内。
 
 ## 使用
 
